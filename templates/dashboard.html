@@ -1,0 +1,266 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — SocialGuard AI{% endblock %}
+{% block page_title %}Safety Dashboard{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Security Operations Overview</h1>
+    <p class="page-subtitle">Real-time summary of your scans, risk distribution, active alerts, and saved report cases.</p>
+  </div>
+  <div class="flex gap-2 flex-wrap">
+    <a href="{{ url_for('image_moderation_view') }}" class="btn btn-secondary btn-sm">Moderate Image</a>
+    <a href="{{ url_for('report') }}" class="btn btn-secondary btn-sm">Report &amp; Block</a>
+    <a href="{{ url_for('fake_account') }}" class="btn btn-primary btn-sm">Run Detection</a>
+  </div>
+</div>
+
+<!-- KPI Strip -->
+<section class="grid grid-kpi mb-4" aria-label="Safety metrics">
+  <div class="kpi-card">
+    <div class="kpi-top">
+      <span>Total Scans</span>
+      <span class="kpi-icon sky"><svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M4 19h16M4 15l4-4 4 4 8-8"/></svg></span>
+    </div>
+    <div class="kpi-value tabular">{{ total }}</div>
+    <div class="kpi-meta">{% if total > 0 %}{{ safety_rate }}% classified Safe{% else %}No scans yet{% endif %}</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-top">
+      <span>High Risk</span>
+      <span class="kpi-icon high"><svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg></span>
+    </div>
+    <div class="kpi-value tabular text-high">{{ high_risk }}</div>
+    <div class="kpi-meta">{{ med_risk }} Medium Risk detections</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-top">
+      <span>Active Alerts</span>
+      <span class="kpi-icon medium"><svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg></span>
+    </div>
+    <div class="kpi-value tabular text-medium">{{ active_alert_count }}</div>
+    <div class="kpi-meta"><a href="{{ url_for('alerts') }}">Open Alerts Center &rarr;</a></div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-top">
+      <span>Saved Reports</span>
+      <span class="kpi-icon accent"><svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><path d="M4 22v-7"/></svg></span>
+    </div>
+    <div class="kpi-value tabular text-accent">{{ reports }}</div>
+    <div class="kpi-meta">{{ open_reports }} open / under review</div>
+  </div>
+</section>
+
+<!-- Risk Distribution + Per-Module Breakdown -->
+<section class="grid grid-dash mb-4">
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title">Risk Distribution</div>
+      <span class="badge badge-neutral">3-Tier Policy</span>
+    </div>
+    {% if total > 0 %}
+    <div class="donut-wrap">
+      {% set circ = 2 * 3.14159 * 46 %}
+      {% set safe_len = (pct_safe / 100.0) * circ %}
+      {% set med_len = (pct_med / 100.0) * circ %}
+      {% set high_len = (pct_high / 100.0) * circ %}
+      <svg class="donut-svg" viewBox="0 0 120 120" role="img" aria-label="Risk distribution donut chart">
+        <circle cx="60" cy="60" r="46" fill="none" stroke="rgba(148,163,184,0.14)" stroke-width="14"/>
+        <circle cx="60" cy="60" r="46" fill="none" stroke="#10b981" stroke-width="14"
+                stroke-dasharray="{{ safe_len }} {{ circ }}" stroke-dashoffset="0" transform="rotate(-90 60 60)"/>
+        <circle cx="60" cy="60" r="46" fill="none" stroke="#f59e0b" stroke-width="14"
+                stroke-dasharray="{{ med_len }} {{ circ }}" stroke-dashoffset="{{ -safe_len }}" transform="rotate(-90 60 60)"/>
+        <circle cx="60" cy="60" r="46" fill="none" stroke="#ef4444" stroke-width="14"
+                stroke-dasharray="{{ high_len }} {{ circ }}" stroke-dashoffset="{{ -(safe_len + med_len) }}" transform="rotate(-90 60 60)"/>
+        <text x="60" y="56" text-anchor="middle" fill="#eef2f9" font-size="20" font-weight="800">{{ total }}</text>
+        <text x="60" y="72" text-anchor="middle" fill="#7688a6" font-size="10" font-weight="600">SCANS</text>
+      </svg>
+      <div style="flex:1; min-width:170px;">
+        <div class="risk-stack-bar">
+          <div class="risk-seg-safe" data-width-pct="{{ pct_safe }}"></div>
+          <div class="risk-seg-medium" data-width-pct="{{ pct_med }}"></div>
+          <div class="risk-seg-high" data-width-pct="{{ pct_high }}"></div>
+        </div>
+        <div class="flex flex-wrap gap-3 mt-2" style="flex-direction:column; gap:0.55rem; font-size:0.86rem;">
+          <div class="flex justify-between items-center">
+            <span class="legend-item text-safe"><span class="dot"></span>Safe</span>
+            <strong class="tabular">{{ safe_count }} ({{ pct_safe }}%)</strong>
+          </div>
+          <div class="flex justify-between items-center">
+            <span class="legend-item text-medium"><span class="dot"></span>Medium Risk</span>
+            <strong class="tabular">{{ med_risk }} ({{ pct_med }}%)</strong>
+          </div>
+          <div class="flex justify-between items-center">
+            <span class="legend-item text-high"><span class="dot"></span>High Risk</span>
+            <strong class="tabular">{{ high_risk }} ({{ pct_high }}%)</strong>
+          </div>
+        </div>
+      </div>
+    </div>
+    {% else %}
+    <div class="empty-state">
+      <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16h.01"/></svg>
+      <p>No scans recorded yet. Run any detection module to visualize risk analytics.</p>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title">Scans by Module</div>
+      <a href="{{ url_for('scans_history') }}" class="text-sky" style="font-size:0.8rem;">View all &rarr;</a>
+    </div>
+    {% if per_module %}
+    <div class="module-bar-list">
+      {% for m in per_module %}
+      {% set m_high_pct = (m.high_c * 100 / m.c) if m.c else 0 %}
+      {% set m_med_pct = (m.med_c * 100 / m.c) if m.c else 0 %}
+      {% set m_safe_pct = (m.safe_c * 100 / m.c) if m.c else 0 %}
+      <div class="module-bar-row">
+        <div class="module-bar-meta">
+          <span style="font-weight:600; color:var(--text);">{{ m.module }}</span>
+          <span class="tabular text-muted">
+            {{ m.c }} total &middot;
+            <span class="text-high">{{ m.high_c or 0 }} high</span> &middot;
+            <span class="text-medium">{{ m.med_c or 0 }} med</span>
+          </span>
+        </div>
+        <div class="bar-track">
+          <div class="risk-seg-safe" data-width-pct="{{ m_safe_pct }}"></div>
+          <div class="risk-seg-medium" data-width-pct="{{ m_med_pct }}"></div>
+          <div class="risk-seg-high" data-width-pct="{{ m_high_pct }}"></div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty-state">
+      <p>Module breakdown will appear after your first scan.</p>
+    </div>
+    {% endif %}
+  </div>
+</section>
+
+<!-- Quick Launch Grid -->
+<section class="mb-4">
+  <h3 class="mb-2">Quick Scan Modules</h3>
+  <div class="grid grid-3">
+    <a class="tool-card" href="{{ url_for('fake_account') }}">
+      <span class="tool-card-icon"><svg class="icon" viewBox="0 0 24 24"><circle cx="10" cy="8" r="4"/><path d="M3 20c0-3.5 3.1-6 7-6"/><path d="M17 14l4 4m0-4l-4 4"/></svg></span>
+      <h4>Fake Account</h4>
+      <p>Check follower ratios, bots &amp; impersonation signals</p>
+    </a>
+    <a class="tool-card" href="{{ url_for('fake_news') }}">
+      <span class="tool-card-icon"><svg class="icon" viewBox="0 0 24 24"><path d="M4 5h16v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5z"/><path d="M8 9h8M8 13h8M8 17h5"/></svg></span>
+      <h4>Fake News</h4>
+      <p>Spot sensational wording &amp; unverified claims</p>
+    </a>
+    <a class="tool-card" href="{{ url_for('spam') }}">
+      <span class="tool-card-icon"><svg class="icon" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg></span>
+      <h4>Spam Detection</h4>
+      <p>Detect phishing links, scams &amp; giveaway bots</p>
+    </a>
+    <a class="tool-card" href="{{ url_for('abusive') }}">
+      <span class="tool-card-icon"><svg class="icon" viewBox="0 0 24 24"><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg></span>
+      <h4>Abusive Language</h4>
+      <p>Flag insults, cyberbullying &amp; threats</p>
+    </a>
+    <a class="tool-card" href="{{ url_for('inappropriate') }}">
+      <span class="tool-card-icon"><svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M5.7 5.7l12.6 12.6"/></svg></span>
+      <h4>Inappropriate Text</h4>
+      <p>Detect explicit content &amp; solicitation wording</p>
+    </a>
+    <a class="tool-card" href="{{ url_for('image_moderation_view') }}">
+      <span class="tool-card-icon"><svg class="icon" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg></span>
+      <h4>Image Moderation</h4>
+      <p>In-memory safe image screening &amp; EXIF check</p>
+    </a>
+  </div>
+</section>
+
+<!-- Active Alerts + Recent Scans -->
+<section class="grid grid-dash" style="align-items:start;">
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title">Active Safety Alerts</div>
+      <a href="{{ url_for('alerts') }}" class="text-sky" style="font-size:0.8rem;">Manage alerts &rarr;</a>
+    </div>
+    {% if active_alerts %}
+    <div class="flex" style="flex-direction:column; gap:0.65rem;">
+      {% for a in active_alerts %}
+      <div class="alert-item {{ 'high' if a.risk_level == 'High Risk' else 'medium' }}">
+        <div class="alert-body">
+          <div class="flex items-center gap-2 flex-wrap mb-1">
+            <span class="badge {{ 'badge-high' if a.risk_level == 'High Risk' else 'badge-medium' }}"><span class="dot"></span>{{ a.risk_level }}</span>
+            <strong style="font-size:0.86rem; color:var(--text);">{{ a.module }}</strong>
+          </div>
+          <p class="text-secondary" style="font-size:0.8rem; margin:0;">{{ a.message }}</p>
+        </div>
+        <form method="post" action="{{ url_for('update_alert_status', aid=a.id) }}">
+          <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="status" value="Resolved">
+          <input type="hidden" name="next" value="{{ url_for('dashboard') }}">
+          <button type="submit" class="btn btn-secondary btn-sm">Resolve</button>
+        </form>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty-state">
+      <svg class="icon text-safe" viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4.5-3 7.8-7 9-4-1.2-7-4.5-7-9V6l7-3z"/><path d="M9.5 12.2l1.8 1.8 3.6-3.8"/></svg>
+      <p>No active safety alerts. You&rsquo;re all clear!</p>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title">Recent Analysis Results</div>
+      <a href="{{ url_for('scans_history') }}" class="text-sky" style="font-size:0.8rem;">Full history &rarr;</a>
+    </div>
+    {% if recent %}
+    <div class="table-wrap">
+      <table class="table">
+        <thead>
+          <tr><th>Module</th><th>Input</th><th>Risk</th><th>Score</th></tr>
+        </thead>
+        <tbody>
+          {% for s in recent %}
+          {% set rk = 'high' if s.risk_level == 'High Risk' else ('medium' if s.risk_level == 'Medium Risk' else 'safe') %}
+          <tr>
+            <td style="color:var(--text); font-weight:600; white-space:nowrap;">{{ s.module }}</td>
+            <td class="cell-truncate" title="{{ s.input_text }}">{{ s.input_text }}</td>
+            <td><span class="badge badge-{{ rk }}"><span class="dot"></span>{{ s.risk_level }}</span></td>
+            <td class="tabular">{{ s.risk_score|round(1) }}%</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="empty-state">
+      <p>Run a detection tool and recent results will appear here.</p>
+    </div>
+    {% endif %}
+  </div>
+</section>
+
+{% if metrics %}
+<section class="card mt-4">
+  <div class="card-header">
+    <div class="card-title">Model Evaluation Snapshot (Starter Datasets)</div>
+    <span class="badge badge-neutral">Transparent Baseline</span>
+  </div>
+  <div class="grid grid-4">
+    {% for key, m in metrics.items() %}
+    <div class="card-subtle">
+      <div class="text-muted" style="font-size:0.75rem; font-weight:600; text-transform:uppercase;">{{ key.replace('_', ' ') }}</div>
+      <div class="tabular" style="font-size:1.35rem; font-weight:800; margin-top:0.2rem;">
+        {% if m.cv_accuracy is defined %}{{ (m.cv_accuracy * 100)|round(1) }}%{% elif m.test_accuracy is defined %}{{ (m.test_accuracy * 100)|round(1) }}%{% endif %}
+      </div>
+      <div class="text-muted" style="font-size:0.74rem;">{{ m.samples }} samples &middot; {% if m.cv_accuracy is defined %}5-fold CV{% else %}holdout test{% endif %}</div>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+{% endblock %}

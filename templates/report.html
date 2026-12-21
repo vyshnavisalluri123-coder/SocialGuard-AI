@@ -1,0 +1,156 @@
+{% extends "base.html" %}
+{% block title %}Report & Block Assistance — SocialGuard AI{% endblock %}
+{% block page_title %}Report &amp; Block Assistance{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Report &amp; Block Management</h1>
+    <p class="page-subtitle">Document suspicious accounts, track status updates, and export records. Reporting and blocking on Instagram must be completed manually inside the Instagram app.</p>
+  </div>
+  <a href="{{ url_for('export_reports') }}" class="btn btn-secondary btn-sm">
+    <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg>
+    Export CSV
+  </a>
+</div>
+
+<div class="grid grid-2 mb-4" style="align-items:start;">
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title">Log a Suspicious Account</div>
+    </div>
+    <form method="post">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+      <div class="form-group">
+        <label class="form-label" for="repUser">Instagram username</label>
+        <input id="repUser" name="username" class="input" required maxlength="31"
+               placeholder="e.g. fake_user123" value="{{ prefill.username }}">
+      </div>
+      <div class="grid grid-2">
+        <div class="form-group">
+          <label class="form-label" for="repReason">Reason</label>
+          <select id="repReason" name="reason" class="select" required>
+            {% for r in report_reasons %}
+            <option value="{{ r }}" {{ 'selected' if prefill.reason == r }}>{{ r }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="repSeverity">Severity</label>
+          <select id="repSeverity" name="severity" class="select" required>
+            {% for sev in report_severities %}
+            <option value="{{ sev }}" {{ 'selected' if prefill.severity == sev }}>{{ sev }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="repNotes">Evidence notes (optional)</label>
+        <textarea id="repNotes" name="notes" class="textarea" rows="3" maxlength="500" style="min-height:92px;"
+                  placeholder="Summarize what happened, date/time, or comment details (do not paste passwords or OTPs).">{{ prefill.notes }}</textarea>
+      </div>
+      <button type="submit" class="btn btn-primary btn-block">Save Report Entry</button>
+    </form>
+  </div>
+
+  <div class="card">
+    <h3 class="mb-2">Manual Instagram Safety Steps</h3>
+    <h4 style="font-size:0.86rem;" class="text-accent">How to Report</h4>
+    <ol class="guide-steps">
+      <li>Open the suspicious profile, post, or comment inside Instagram.</li>
+      <li>Tap the <strong>&ctdot; / &vellip;</strong> menu icon.</li>
+      <li>Select <strong>Report</strong> and choose the closest violation category.</li>
+      <li>Submit the report and update its status to <em>Reported on Instagram</em> below.</li>
+    </ol>
+    <h4 style="font-size:0.86rem;" class="text-accent">How to Block</h4>
+    <ol class="guide-steps">
+      <li>Open the profile and tap the <strong>&ctdot;</strong> menu.</li>
+      <li>Tap <strong>Block</strong> (or <strong>Restrict</strong> for subtle protection) and confirm.</li>
+    </ol>
+    <div class="safety-note">
+      <svg class="icon icon-sm" viewBox="0 0 24 24" style="margin-top:2px;"><path d="M12 3l7 3v6c0 4.5-3 7.8-7 9-4-1.2-7-4.5-7-9V6l7-3z"/></svg>
+      <span>SocialGuard AI does <strong>not</strong> automatically block accounts on Instagram and never requests your Instagram login. For threats or extortion, save private screenshots and contact local cybercrime authorities.</span>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+    <div class="card-header">
+      <div class="card-title">Saved Report Cases ({{ reports|length }})</div>
+    </div>
+
+    <form method="get" class="filter-bar">
+      <input type="search" name="q" class="input search-input" placeholder="Search @username, reason, or notes..." value="{{ q }}">
+      <select name="status" class="select" aria-label="Filter by status">
+        <option value="">All statuses</option>
+        {% for st in report_statuses %}
+        <option value="{{ st }}" {{ 'selected' if status_filter == st }}>{{ st }}</option>
+        {% endfor %}
+      </select>
+      <select name="severity" class="select" aria-label="Filter by severity">
+        <option value="">All severities</option>
+        {% for sev in report_severities %}
+        <option value="{{ sev }}" {{ 'selected' if severity_filter == sev }}>{{ sev }}</option>
+        {% endfor %}
+      </select>
+      <button type="submit" class="btn btn-secondary btn-sm">Filter</button>
+      {% if q or status_filter or severity_filter %}
+      <a href="{{ url_for('report') }}" class="btn btn-ghost btn-sm">Clear</a>
+      {% endif %}
+    </form>
+
+    {% if reports %}
+    <div class="table-wrap">
+      <table class="table">
+        <thead>
+          <tr>
+            <th>Account</th>
+            <th>Reason &amp; Notes</th>
+            <th>Severity</th>
+            <th>Status Workflow</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in reports %}
+          {% set sk = 'high' if r.severity == 'High' else ('medium' if r.severity == 'Medium' else 'safe') %}
+          <tr>
+            <td style="white-space:nowrap;">
+              <strong style="color:var(--text);">@{{ r.username }}</strong>
+              <div class="text-muted" style="font-size:0.73rem;">{{ r.created_at }}</div>
+            </td>
+            <td style="min-width:170px;">
+              <div style="color:var(--text); font-weight:600; font-size:0.83rem;">{{ r.reason }}</div>
+              <div class="text-muted" style="font-size:0.78rem;">{{ r.notes or 'No notes provided' }}</div>
+            </td>
+            <td>
+              <span class="badge badge-{{ sk }}"><span class="dot"></span>{{ r.severity }}</span>
+            </td>
+            <td>
+              <form method="post" action="{{ url_for('update_report_status', rid=r.id) }}" class="flex items-center gap-1">
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+                <select name="status" class="select" style="padding:0.35rem 0.5rem; font-size:0.78rem; min-width:140px;" aria-label="Status for @{{ r.username }}">
+                  {% for st in report_statuses %}
+                  <option value="{{ st }}" {{ 'selected' if r.status == st }}>{{ st }}</option>
+                  {% endfor %}
+                </select>
+                <button type="submit" class="btn btn-secondary btn-sm">Save</button>
+              </form>
+            </td>
+            <td>
+              <form method="post" action="{{ url_for('delete_report', rid=r.id) }}" data-confirm="Remove @{{ r.username }} from your report tracker?">
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="empty-state">
+      <p>No saved reports match your filters. Use the form above to document a suspicious account.</p>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

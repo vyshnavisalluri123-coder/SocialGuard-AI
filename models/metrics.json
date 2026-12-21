@@ -1,0 +1,27 @@
+{
+  "spam": {
+    "samples": 100,
+    "cv_accuracy": 0.93,
+    "cv_std": 0.051
+  },
+  "abusive": {
+    "samples": 100,
+    "cv_accuracy": 0.88,
+    "cv_std": 0.0678
+  },
+  "inappropriate": {
+    "samples": 80,
+    "cv_accuracy": 0.9375,
+    "cv_std": 0.0
+  },
+  "news": {
+    "samples": 80,
+    "cv_accuracy": 0.9625,
+    "cv_std": 0.0306
+  },
+  "fake_account": {
+    "samples": 2400,
+    "test_accuracy": 0.9917,
+    "features": 12
+  }
+}

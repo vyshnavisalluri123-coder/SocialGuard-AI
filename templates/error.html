@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Error {{ code }} — SocialGuard AI{% endblock %}
+{% block page_title %}Error {{ code }}{% endblock %}
+
+{% macro error_body() %}
+<div class="card" style="max-width:560px; margin: 3rem auto; text-align:center; padding: 2.5rem 1.75rem;">
+  <div class="badge badge-high mb-3">HTTP {{ code }}</div>
+  <h1>{{ title }}</h1>
+  <p class="text-secondary mt-2 mb-3">{{ message }}</p>
+  <div class="flex items-center justify-between gap-2" style="justify-content:center; flex-wrap:wrap;">
+    {% if session.user_id %}
+      <a href="{{ url_for('dashboard') }}" class="btn btn-primary">Back to Dashboard</a>
+    {% else %}
+      <a href="{{ url_for('index') }}" class="btn btn-primary">Back to Home</a>
+    {% endif %}
+    <a href="{{ url_for('login') }}" class="btn btn-secondary">Sign In</a>
+  </div>
+</div>
+{% endmacro %}
+
+{% block content %}{{ error_body() }}{% endblock %}
+{% block guest_content %}{{ error_body() }}{% endblock %}

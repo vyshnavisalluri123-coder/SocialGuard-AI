@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+{% block title %}SocialGuard AI — AI-Powered Social Media Safety{% endblock %}
+{% block page_title %}Overview{% endblock %}
+
+{% macro landing_body() %}
+<section class="hero">
+  <span class="badge badge-info mb-3">
+    <span class="dot"></span>
+    Standalone Instagram Safety Demonstration
+  </span>
+  <h1>Detect online threats before they spread</h1>
+  <p class="lead">
+    SocialGuard AI combines machine learning, explainable risk scoring, and privacy-first image screening to flag fake accounts, misleading claims, spam, abuse, and inappropriate content.
+  </p>
+  <div class="hero-cta">
+    {% if session.user_id %}
+      <a href="{{ url_for('dashboard') }}" class="btn btn-primary btn-lg">Open Safety Dashboard</a>
+      <a href="{{ url_for('fake_account') }}" class="btn btn-secondary btn-lg">Run a Scan</a>
+    {% else %}
+      <a href="{{ url_for('register') }}" class="btn btn-primary btn-lg">Get Started Free</a>
+      <a href="{{ url_for('login') }}" class="btn btn-secondary btn-lg">Sign In to Console</a>
+    {% endif %}
+  </div>
+
+  <div class="trust-strip">
+    <div class="trust-item">
+      <svg class="icon text-safe" viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4.5-3 7.8-7 9-4-1.2-7-4.5-7-9V6l7-3z"/><path d="M9.5 12.2l1.8 1.8 3.6-3.8"/></svg>
+      <div>
+        <h4 style="font-size:0.9rem;">No Instagram Passwords</h4>
+        <p class="text-muted" style="font-size:0.8rem; margin:0.2rem 0 0;">Standalone app. Never asks for social media logins or scrapes profiles.</p>
+      </div>
+    </div>
+    <div class="trust-item">
+      <svg class="icon text-sky" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+      <div>
+        <h4 style="font-size:0.9rem;">In-Memory Image Checks</h4>
+        <p class="text-muted" style="font-size:0.8rem; margin:0.2rem 0 0;">Uploaded media is analyzed in memory only — never saved to public folders.</p>
+      </div>
+    </div>
+    <div class="trust-item">
+      <svg class="icon text-medium" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16h.01"/></svg>
+      <div>
+        <h4 style="font-size:0.9rem;">Transparent 3-Tier Risk</h4>
+        <p class="text-muted" style="font-size:0.8rem; margin:0.2rem 0 0;">Every verdict shows Safe, Medium Risk, or High Risk with reasons &amp; next steps.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="mt-4">
+  <div class="flex items-center justify-between flex-wrap gap-2 mb-3">
+    <h2>Six Integrated Safety Modules</h2>
+    <span class="text-muted" style="font-size:0.84rem;">Explainable ML + actionable recommendations</span>
+  </div>
+  <div class="grid grid-3">
+    <div class="card">
+      <span class="tool-card-icon mb-2"><svg class="icon" viewBox="0 0 24 24"><circle cx="10" cy="8" r="4"/><path d="M3 20c0-3.5 3.1-6 7-6"/><path d="M17 14l4 4m0-4l-4 4"/></svg></span>
+      <h3>Fake Account Detection</h3>
+      <p class="text-secondary mt-1" style="font-size:0.86rem;">Random Forest analysis of follower ratios, posting bursts, account age, profile completeness, and impersonation cues.</p>
+    </div>
+    <div class="card">
+      <span class="tool-card-icon mb-2"><svg class="icon" viewBox="0 0 24 24"><path d="M4 5h16v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5z"/><path d="M8 9h8M8 13h8M8 17h5"/></svg></span>
+      <h3>Fake News Detection</h3>
+      <p class="text-secondary mt-1" style="font-size:0.86rem;">Flags sensational clickbait, conspiracy phrasing, urgency pressure, and unattributed claims. Indicators only, never factual proof.</p>
+    </div>
+    <div class="card">
+      <span class="tool-card-icon mb-2"><svg class="icon" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg></span>
+      <h3>Spam &amp; Scam Detection</h3>
+      <p class="text-secondary mt-1" style="font-size:0.86rem;">Catches phishing links, crypto giveaways, fake follower pitches, and off-platform WhatsApp/Telegram lures including leetspeak.</p>
+    </div>
+    <div class="card">
+      <span class="tool-card-icon mb-2"><svg class="icon" viewBox="0 0 24 24"><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg></span>
+      <h3>Abusive Language</h3>
+      <p class="text-secondary mt-1" style="font-size:0.86rem;">Identifies insults, cyberbullying, threats, body-shaming, masked profanity, and severe self-harm encouragement.</p>
+    </div>
+    <div class="card">
+      <span class="tool-card-icon mb-2"><svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M5.7 5.7l12.6 12.6"/></svg></span>
+      <h3>Inappropriate Content</h3>
+      <p class="text-secondary mt-1" style="font-size:0.86rem;">Screens text for sexually explicit solicitation, adult-service promotion, sextortion cues, and obfuscated terms.</p>
+    </div>
+    <div class="card">
+      <span class="tool-card-icon mb-2"><svg class="icon" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg></span>
+      <h3>Safe Image Moderation</h3>
+      <p class="text-secondary mt-1" style="font-size:0.86rem;">Validates magic bytes, strips EXIF/GPS alerts, and supports OpenAI / Sightengine moderation APIs with an offline safe fallback.</p>
+    </div>
+  </div>
+</section>
+
+<section class="card mt-4">
+  <div class="flex items-center justify-between flex-wrap gap-2 mb-3">
+    <h3>Clear 3-Tier Risk Classification</h3>
+    <span class="badge badge-neutral">Automated Screening Policy</span>
+  </div>
+  <div class="grid grid-3">
+    <div class="card-subtle">
+      <span class="badge badge-safe mb-2"><span class="dot"></span>Safe</span>
+      <p class="text-secondary" style="font-size:0.83rem; margin:0;">Low risk score and no strong threat indicators detected. Standard online caution still applies.</p>
+    </div>
+    <div class="card-subtle">
+      <span class="badge badge-medium mb-2"><span class="dot"></span>Medium Risk</span>
+      <p class="text-secondary" style="font-size:0.83rem; margin:0;">Caution warranted. Creates a review alert and advises verifying context before replying or sharing.</p>
+    </div>
+    <div class="card-subtle">
+      <span class="badge badge-high mb-2"><span class="dot"></span>High Risk</span>
+      <p class="text-secondary" style="font-size:0.83rem; margin:0;">Strong threat signals found. Triggers an active Safety Alert with manual Instagram report/block guidance.</p>
+    </div>
+  </div>
+</section>
+{% endmacro %}
+
+{% block content %}{{ landing_body() }}{% endblock %}
+{% block guest_content %}{{ landing_body() }}{% endblock %}

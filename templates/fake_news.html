@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Fake News Detection — SocialGuard AI{% endblock %}
+{% block page_title %}Fake News Detection{% endblock %}
+{% block content %}
+{% set tool_title = "Fake News & Misleading Claim Detection" %}
+{% set tool_desc = "Paste a headline, viral forward, or social post. This tool identifies misleading wording cues and missing attribution — it cannot prove factual truth, so always cross-check with trusted sources." %}
+{% set tool_badge = "TF-IDF + Logistic Regression" %}
+{% set tool_placeholder = "Paste the news headline, forwarded message, or claim here..." %}
+{% set tool_note = "Language-pattern screening only (not fact verification)" %}
+{% set tool_samples = [
+  ("Hoax / Clickbait", "SHOCKING!!! Doctors don't want you to know this 100% miracle cure! Share before they delete it!"),
+  ("Panic Forward", "URGENT: Bank will freeze all accounts tomorrow morning, withdraw your money now and forward to everyone."),
+  ("Attributed News", "According to the weather department, heavy rain is expected on Friday in coastal areas.")
+] %}
+{% include "_text_tool.html" %}
+{% endblock %}

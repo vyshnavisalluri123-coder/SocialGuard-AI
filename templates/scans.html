@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% block title %}Scan History — SocialGuard AI{% endblock %}
+{% block page_title %}Scan History{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Scan History</h1>
+    <p class="page-subtitle">Search and filter your past safety checks across every module, including detection reasons and recommendations.</p>
+  </div>
+  <a href="{{ url_for('fake_account') }}" class="btn btn-primary btn-sm">New Scan</a>
+</div>
+
+<div class="card">
+  <form method="get" class="filter-bar">
+    <input type="search" name="q" class="input search-input" placeholder="Search text, username, or verdict..." value="{{ q }}">
+    <select name="module" class="select" aria-label="Filter by module">
+      <option value="">All modules</option>
+      {% for m in modules %}
+      <option value="{{ m }}" {{ 'selected' if module_filter == m }}>{{ m }}</option>
+      {% endfor %}
+    </select>
+    <select name="risk" class="select" aria-label="Filter by risk level">
+      <option value="">All risk tiers</option>
+      {% for r in ('High Risk', 'Medium Risk', 'Safe') %}
+      <option value="{{ r }}" {{ 'selected' if risk_filter == r }}>{{ r }}</option>
+      {% endfor %}
+    </select>
+    <button type="submit" class="btn btn-secondary btn-sm">Filter</button>
+    {% if q or module_filter or risk_filter %}
+    <a href="{{ url_for('scans_history') }}" class="btn btn-ghost btn-sm">Clear</a>
+    {% endif %}
+  </form>
+
+  {% if scans %}
+  <div class="table-wrap">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Module</th>
+          <th>Input &amp; Details</th>
+          <th>Risk Level</th>
+          <th>Score</th>
+          <th>When</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for s in scans %}
+        {% set rk = 'high' if s.risk_level == 'High Risk' else ('medium' if s.risk_level == 'Medium Risk' else 'safe') %}
+        {% set reasons = s.reasons_json|from_json %}
+        {% set recs = s.recommendations_json|from_json %}
+        <tr>
+          <td style="color:var(--text); font-weight:600; white-space:nowrap;">{{ s.module }}</td>
+          <td style="min-width:190px; max-width:290px;">
+            <div class="cell-truncate" style="max-width:280px; color:var(--text);" title="{{ s.input_text }}">{{ s.input_text }}</div>
+            <div class="text-muted" style="font-size:0.78rem;">{{ s.result }}</div>
+            {% if reasons or recs %}
+            <details class="scan-details mt-1">
+              <summary>View reasons &amp; recommendations</summary>
+              <div class="details-body">
+                {% if reasons %}
+                <strong>Reasons:</strong>
+                <ul class="clean-list" style="margin-bottom:0.5rem;">{% for r in reasons %}<li>{{ r }}</li>{% endfor %}</ul>
+                {% endif %}
+                {% if recs %}
+                <strong>Recommendations:</strong>
+                <ul class="clean-list">{% for rec in recs %}<li>{{ rec }}</li>{% endfor %}</ul>
+                {% endif %}
+              </div>
+            </details>
+            {% endif %}
+          </td>
+          <td><span class="badge badge-{{ rk }}"><span class="dot"></span>{{ s.risk_level }}</span></td>
+          <td class="tabular">{{ s.risk_score|round(1) }}%</td>
+          <td style="font-size:0.76rem; white-space:nowrap;">{{ s.created_at }}</td>
+          <td>
+            <form method="post" action="{{ url_for('delete_scan', sid=s.id) }}" data-confirm="Delete this scan record?">
+              <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+              <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <p>No scan records found for this filter.</p>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

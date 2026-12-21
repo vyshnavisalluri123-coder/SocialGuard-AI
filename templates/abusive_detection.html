@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Abusive Language Detection — SocialGuard AI{% endblock %}
+{% block page_title %}Abusive Language Detection{% endblock %}
+{% block content %}
+{% set tool_title = "Abusive Language & Harassment Detection" %}
+{% set tool_desc = "Analyze comments or messages for insults, cyberbullying, intimidation, masked profanity, threats, and severe hostility." %}
+{% set tool_badge = "Toxicity Classifier + Rules" %}
+{% set tool_placeholder = "Paste a comment or message to evaluate..." %}
+{% set tool_note = "Detects masked profanity, insults & threat patterns" %}
+{% set tool_samples = [
+  ("Cyberbullying", "You are such a stupid loser and worthless trash, delete your account nobody likes you."),
+  ("Threat / Blackmail", "Watch your back, I will leak your private chats if you don't obey me."),
+  ("Constructive Reply", "I disagree with this point, but I respect your perspective. Thanks for sharing.")
+] %}
+{% include "_text_tool.html" %}
+{% endblock %}

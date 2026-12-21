@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Spam Detection — SocialGuard AI{% endblock %}
+{% block page_title %}Spam &amp; Scam Detection{% endblock %}
+{% block content %}
+{% set tool_title = "Spam & Scam Message Detection" %}
+{% set tool_desc = "Paste a comment, bio pitch, or DM to check for phishing links, giveaway lures, crypto scams, follower bots, and off-platform redirects." %}
+{% set tool_badge = "TF-IDF + Obfuscation Guard" %}
+{% set tool_placeholder = "Paste a suspicious comment or direct message here..." %}
+{% set tool_note = "Detects leetspeak, shortened URLs & phishing cues" %}
+{% set tool_samples = [
+  ("Giveaway Scam", "Congrats! You won a FREE iPhone, click bit.ly/claim99 now to verify your account!"),
+  ("Crypto Lure", "Fr3e crypto airdrop!! DM @signals_pro on telegram to double your money in 24 hours."),
+  ("Normal Comment", "Great photo! The sunset colors look stunning, where was this taken?")
+] %}
+{% include "_text_tool.html" %}
+{% endblock %}

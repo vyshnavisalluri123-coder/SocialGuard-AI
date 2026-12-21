@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+{% block title %}Safety Alerts — SocialGuard AI{% endblock %}
+{% block page_title %}Safety Alerts{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Safety Alerts Center</h1>
+    <p class="page-subtitle">High Risk and Medium Risk detections automatically create alerts so you can review, acknowledge, and resolve potential threats.</p>
+  </div>
+  {% if counts.active > 0 or counts.acknowledged > 0 %}
+  <form method="post" action="{{ url_for('resolve_all_alerts') }}" data-confirm="Mark all open alerts as resolved?">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+    <button type="submit" class="btn btn-secondary btn-sm">Mark All Resolved</button>
+  </form>
+  {% endif %}
+</div>
+
+<div class="grid grid-4 mb-4">
+  <div class="kpi-card">
+    <div class="kpi-top">Active Alerts</div>
+    <div class="kpi-value tabular text-high">{{ counts.active }}</div>
+    <div class="kpi-meta">{{ counts.high }} High Risk</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-top">Acknowledged</div>
+    <div class="kpi-value tabular text-medium">{{ counts.acknowledged }}</div>
+    <div class="kpi-meta">Under review</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-top">Resolved</div>
+    <div class="kpi-value tabular text-safe">{{ counts.resolved }}</div>
+    <div class="kpi-meta">Closed cases</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-top">Total Shown</div>
+    <div class="kpi-value tabular">{{ alerts|length }}</div>
+    <div class="kpi-meta">Filtered view</div>
+  </div>
+</div>
+
+<div class="card">
+  <form method="get" class="filter-bar">
+    <select name="status" class="select" aria-label="Filter by status">
+      <option value="">All statuses</option>
+      {% for st in ('Active', 'Acknowledged', 'Resolved') %}
+      <option value="{{ st }}" {{ 'selected' if status_filter == st }}>{{ st }}</option>
+      {% endfor %}
+    </select>
+    <select name="risk" class="select" aria-label="Filter by risk">
+      <option value="">All risk tiers</option>
+      <option value="High Risk" {{ 'selected' if risk_filter == 'High Risk' }}>High Risk</option>
+      <option value="Medium Risk" {{ 'selected' if risk_filter == 'Medium Risk' }}>Medium Risk</option>
+    </select>
+    <button type="submit" class="btn btn-secondary btn-sm">Apply Filter</button>
+    {% if status_filter or risk_filter %}
+    <a href="{{ url_for('alerts') }}" class="btn btn-ghost btn-sm">Clear</a>
+    {% endif %}
+  </form>
+
+  {% if alerts %}
+  <div class="flex" style="flex-direction:column; gap:0.75rem;">
+    {% for a in alerts %}
+    {% set rk = 'high' if a.risk_level == 'High Risk' else 'medium' %}
+    <div class="alert-item {{ rk }}">
+      <div class="alert-body">
+        <div class="flex items-center gap-2 flex-wrap mb-1">
+          <span class="badge badge-{{ rk }}"><span class="dot"></span>{{ a.risk_level }}</span>
+          <span class="badge badge-neutral">{{ a.status }}</span>
+          <strong style="color:var(--text);">{{ a.title }}</strong>
+          <span class="text-muted" style="font-size:0.76rem;">{{ a.created_at }}</span>
+        </div>
+        <p class="text-secondary" style="font-size:0.85rem; margin:0;">{{ a.message }}</p>
+      </div>
+      <div class="alert-actions">
+        {% if a.status == 'Active' %}
+        <form method="post" action="{{ url_for('update_alert_status', aid=a.id) }}">
+          <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="status" value="Acknowledged">
+          <button type="submit" class="btn btn-ghost btn-sm">Acknowledge</button>
+        </form>
+        {% endif %}
+        {% if a.status != 'Resolved' %}
+        <form method="post" action="{{ url_for('update_alert_status', aid=a.id) }}">
+          <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="status" value="Resolved">
+          <button type="submit" class="btn btn-secondary btn-sm">Resolve</button>
+        </form>
+        {% endif %}
+        <form method="post" action="{{ url_for('delete_alert', aid=a.id) }}" data-confirm="Delete this safety alert?">
+          <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+        </form>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <svg class="icon text-safe" viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4.5-3 7.8-7 9-4-1.2-7-4.5-7-9V6l7-3z"/><path d="M9.5 12.2l1.8 1.8 3.6-3.8"/></svg>
+    <p>No alerts match the current filter.</p>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

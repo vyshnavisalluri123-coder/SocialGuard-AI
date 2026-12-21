@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% block title %}Fake Account Detection — SocialGuard AI{% endblock %}
+{% block page_title %}Fake Account Detection{% endblock %}
+{% block content %}
+<div class="grid-tool">
+  <div class="page-header">
+    <div>
+      <h1>Fake Account Detection</h1>
+      <p class="page-subtitle">Enter the publicly visible profile metrics you see. SocialGuard AI never connects to, logs into, or scrapes Instagram.</p>
+    </div>
+    <span class="badge badge-info">Random Forest &middot; 12 Features</span>
+  </div>
+
+  <div class="card">
+    <div class="sample-row">
+      <span class="sample-label">Try sample:</span>
+      <button type="button" class="sample-chip" data-sample-account='{"username":"user83729104","followers":12,"following":1800,"posts":0,"age_days":5,"has_pic":false,"has_bio":false}'>Suspicious Bot</button>
+      <button type="button" class="sample-chip" data-sample-account='{"username":"ig_support_verify99","followers":4,"following":420,"posts":1,"age_days":3,"has_pic":true,"has_bio":false}'>Impersonator</button>
+      <button type="button" class="sample-chip" data-sample-account='{"username":"anita.sharma","followers":640,"following":410,"posts":55,"age_days":900,"has_pic":true,"has_bio":true}'>Genuine Profile</button>
+    </div>
+
+    <form method="post" data-analyze-form>
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+      <div class="form-group">
+        <label class="form-label" for="fa_username">Instagram username (without password)</label>
+        <input id="fa_username" name="username" class="input" required maxlength="31"
+               placeholder="e.g. anita.sharma" value="{{ form.get('username','') }}">
+        <span class="form-hint">Letters, numbers, dots, and underscores (1–30 characters). Leading @ is optional.</span>
+      </div>
+
+      <div class="grid grid-4">
+        <div class="form-group">
+          <label class="form-label" for="fa_followers">Followers</label>
+          <input id="fa_followers" type="number" min="0" max="1000000000" name="followers" class="input tabular" required
+                 value="{{ form.get('followers','') }}" placeholder="0">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="fa_following">Following</label>
+          <input id="fa_following" type="number" min="0" max="1000000000" name="following" class="input tabular" required
+                 value="{{ form.get('following','') }}" placeholder="0">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="fa_posts">Posts</label>
+          <input id="fa_posts" type="number" min="0" max="1000000" name="posts" class="input tabular" required
+                 value="{{ form.get('posts','') }}" placeholder="0">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="fa_age_days">Account age (days)</label>
+          <input id="fa_age_days" type="number" min="0" max="20000" name="age_days" class="input tabular" required
+                 value="{{ form.get('age_days','') }}" placeholder="30">
+        </div>
+      </div>
+
+      <div class="grid grid-2 mb-3">
+        <label class="checkbox-card" for="pic">
+          <input type="checkbox" name="has_pic" id="pic" {{ 'checked' if has_pic_checked }}>
+          <span>Profile has a profile picture</span>
+        </label>
+        <label class="checkbox-card" for="bio">
+          <input type="checkbox" name="has_bio" id="bio" {{ 'checked' if has_bio_checked }}>
+          <span>Profile has a bio description</span>
+        </label>
+      </div>
+
+      <button type="submit" class="btn btn-primary btn-lg">
+        <svg class="icon icon-sm" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+        Analyze Account
+      </button>
+    </form>
+  </div>
+
+  {% if result %}
+    <div class="grid grid-3 mt-3">
+      <div class="kpi-card">
+        <div class="kpi-top">Username Digit Ratio</div>
+        <div class="kpi-value tabular">{{ result.metrics.digit_ratio }}%</div>
+        <div class="kpi-meta">High ratios (&gt;30%) can indicate bot names</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-top">Follow / Follower Ratio</div>
+        <div class="kpi-value tabular">{{ result.metrics.follow_ratio }}x</div>
+        <div class="kpi-meta">Following &divide; (Followers + 1)</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-top">Posts per Day</div>
+        <div class="kpi-value tabular">{{ result.metrics.posts_per_day }}</div>
+        <div class="kpi-meta">Average posting cadence over age</div>
+      </div>
+    </div>
+    {% include "_result_panel.html" %}
+  {% endif %}
+</div>
+{% endblock %}

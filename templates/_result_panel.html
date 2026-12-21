@@ -1,0 +1,92 @@
+{# Reusable result card showing 3-tier risk level, score, reasons, recommendations & report shortcut #}
+<section class="result-panel risk-{{ result.risk_key }} mt-4" aria-live="polite">
+  <div class="flex items-center justify-between flex-wrap gap-2">
+    <div>
+      <div class="text-muted" style="font-size:0.78rem; font-weight:600; text-transform:uppercase; letter-spacing:0.06em;">
+        {{ result.module }} Analysis{% if result.username %} &middot; <span style="text-transform:none;">@{{ result.username }}</span>{% endif %}
+      </div>
+      <h2 class="mt-1">{{ result.label }}</h2>
+    </div>
+    <span class="badge badge-{{ result.risk_key }}" style="font-size:0.84rem; padding:0.4rem 0.8rem;">
+      <span class="dot"></span>{{ result.risk_level }}
+    </span>
+  </div>
+
+  <div class="grid grid-2 mt-3" style="gap:1.1rem;">
+    <div>
+      <div class="flex justify-between" style="font-size:0.82rem;">
+        <span class="text-secondary">Estimated Risk Score</span>
+        <strong class="tabular text-{{ result.risk_key }}">{{ result.risk_score }}%</strong>
+      </div>
+      <div class="meter-track">
+        <div class="meter-fill {{ result.risk_key }}" data-width-pct="{{ result.risk_score }}"></div>
+      </div>
+      <div class="text-muted" style="font-size:0.75rem;">
+        Thresholds: 0–41% Safe &middot; 42–71% Medium Risk &middot; 72–100% High Risk
+      </div>
+    </div>
+    <div>
+      <div class="flex justify-between" style="font-size:0.82rem;">
+        <span class="text-secondary">Model Confidence in Verdict</span>
+        <strong class="tabular">{{ result.confidence }}%</strong>
+      </div>
+      <div class="meter-track">
+        <div class="meter-fill {{ result.risk_key }}" data-width-pct="{{ result.confidence }}"></div>
+      </div>
+      <div class="text-muted" style="font-size:0.75rem;">
+        {% if result.engine %}Engine: {{ result.engine }}{% else %}Automated ML estimate — always verify manually{% endif %}
+      </div>
+    </div>
+  </div>
+
+  {% if result.provider_note %}
+  <div class="safety-note">
+    <svg class="icon icon-sm" viewBox="0 0 24 24" style="margin-top:2px;"><circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16h.01"/></svg>
+    <span>{{ result.provider_note }}</span>
+  </div>
+  {% endif %}
+
+  <div class="result-columns">
+    <div class="result-box">
+      <h4 class="flex items-center gap-1">
+        <svg class="icon icon-sm text-sky" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+        Detection Reasons
+      </h4>
+      <ul class="clean-list">
+        {% for r in result.reasons %}
+          <li>{{ r }}</li>
+        {% endfor %}
+      </ul>
+    </div>
+
+    <div class="result-box">
+      <h4 class="flex items-center gap-1">
+        <svg class="icon icon-sm text-accent" viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4.5-3 7.8-7 9-4-1.2-7-4.5-7-9V6l7-3z"/><path d="M9.5 12.2l1.8 1.8 3.6-3.8"/></svg>
+        Recommended Actions
+      </h4>
+      <ul class="clean-list">
+        {% for rec in result.recommendations %}
+          <li>{{ rec }}</li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+
+  <div class="flex items-center justify-between flex-wrap gap-2 mt-3" style="padding-top:0.9rem; border-top:1px solid var(--border);">
+    <span class="text-muted" style="font-size:0.78rem;">
+      {% if result.risk_level != 'Safe' %}A Safety Alert has been logged automatically in your dashboard.{% else %}No safety alert was triggered for this scan.{% endif %}
+    </span>
+    <div class="flex gap-2 flex-wrap">
+      {% if result.risk_level != 'Safe' %}
+        {% set pre_sev = 'High' if result.risk_level == 'High Risk' else 'Medium' %}
+        {% set pre_reason = result.report_reason if result.report_reason else ('Fake account' if result.username else 'Other') %}
+        <a class="btn btn-danger btn-sm"
+           href="{{ url_for('report', prefill_user=(result.username or ''), prefill_reason=pre_reason, prefill_severity=pre_sev, prefill_notes=(result.module ~ ' flagged: ' ~ result.label ~ ' (' ~ result.risk_score ~ '%)')) }}">
+          <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><path d="M4 22v-7"/></svg>
+          Log in Report Tracker
+        </a>
+        <a class="btn btn-secondary btn-sm" href="{{ url_for('alerts') }}">View Alerts</a>
+      {% endif %}
+    </div>
+  </div>
+</section>

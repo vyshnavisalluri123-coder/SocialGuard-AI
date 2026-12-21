@@ -1,0 +1,45 @@
+{# Shared form + result panel for text detection modules #}
+<div class="grid-tool">
+  <div class="page-header">
+    <div>
+      <h1>{{ tool_title }}</h1>
+      <p class="page-subtitle">{{ tool_desc }}</p>
+    </div>
+    <span class="badge badge-info">{{ tool_badge }}</span>
+  </div>
+
+  <div class="card">
+    {% if tool_samples %}
+    <div class="sample-row">
+      <span class="sample-label">Try sample:</span>
+      {% for label, sample in tool_samples %}
+      <button type="button" class="sample-chip" data-sample-text="{{ sample }}">{{ label }}</button>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    <form method="post" id="toolForm" data-analyze-form>
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+      <div class="form-group mb-2">
+        <label class="form-label" for="text">Content to analyze</label>
+        <textarea name="text" id="text" class="textarea" rows="5" maxlength="3000" required
+                  placeholder="{{ tool_placeholder }}">{{ text }}</textarea>
+      </div>
+      <div class="flex items-center justify-between flex-wrap gap-2 mb-3">
+        <span class="text-muted mono" style="font-size:0.78rem;"><span id="count">0</span> / 3000 chars</span>
+        <span class="text-muted" style="font-size:0.78rem;">{{ tool_note }}</span>
+      </div>
+      <div class="flex items-center gap-2 flex-wrap">
+        <button type="submit" class="btn btn-primary btn-lg">
+          <svg class="icon icon-sm" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+          Analyze Text
+        </button>
+        <a href="{{ url_for('scans_history') }}" class="btn btn-ghost">History</a>
+      </div>
+    </form>
+  </div>
+
+  {% if result %}
+    {% include "_result_panel.html" %}
+  {% endif %}
+</div>

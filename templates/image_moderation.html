@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% block title %}Safe Image Moderation — SocialGuard AI{% endblock %}
+{% block page_title %}Safe Image Moderation{% endblock %}
+{% block content %}
+<div class="grid-tool">
+  <div class="page-header">
+    <div>
+      <h1>Safe Image Moderation</h1>
+      <p class="page-subtitle">Upload an image for privacy-first safety screening. Files are validated by binary signature and analyzed strictly in memory — never saved to disk or exposed publicly.</p>
+    </div>
+    <span class="badge {{ 'badge-safe' if provider.cloud else 'badge-info' }}">
+      <span class="dot"></span>{{ 'Cloud AI Active' if provider.cloud else 'Offline Safe Engine' }}
+    </span>
+  </div>
+
+  <div class="card">
+    <div class="flex items-center justify-between flex-wrap gap-2 mb-3">
+      <div style="font-size:0.84rem; color:var(--text-secondary);">
+        <strong>Active provider:</strong> {{ provider.label }}
+      </div>
+      <span class="badge badge-safe">In-Memory Only &middot; Zero Public Storage</span>
+    </div>
+
+    <form method="post" enctype="multipart/form-data" data-analyze-form>
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+      <div class="dropzone mb-3" id="imageDropzone">
+        <input type="file" name="image" id="imageInput" accept=".jpg,.jpeg,.png,.webp,.gif" required>
+        <svg class="icon icon-xl text-accent mb-2" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M17 8l-5-5-5 5"/><path d="M12 3v12"/></svg>
+        <div style="font-weight:700;">Drop an image here or click to browse</div>
+        <div class="text-muted" style="font-size:0.8rem; margin-top:0.25rem;">JPG, PNG, WEBP, or GIF &middot; Max 5 MB &middot; SVG &amp; spoofed files blocked</div>
+        <div class="file-selected" id="selectedFileName"></div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="contextText">Optional caption or accompanying message (improves screening)</label>
+        <textarea id="contextText" name="context_text" class="textarea" rows="3" maxlength="1000" style="min-height:80px;"
+                  placeholder="Optional: paste the caption or DM sent with this image...">{{ context_text }}</textarea>
+      </div>
+
+      <button type="submit" class="btn btn-primary btn-lg">
+        <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4.5-3 7.8-7 9-4-1.2-7-4.5-7-9V6l7-3z"/><path d="M9.5 12.2l1.8 1.8 3.6-3.8"/></svg>
+        Run Safe Screening
+      </button>
+    </form>
+
+    {% if not provider.cloud %}
+    <div class="safety-note">
+      <svg class="icon icon-sm" viewBox="0 0 24 24" style="margin-top:2px;"><circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16h.01"/></svg>
+      <span>
+        <strong>Optional Cloud Upgrade:</strong> Set <code>OPENAI_API_KEY</code> (uses <code>omni-moderation-latest</code>) or
+        <code>SIGHTENGINE_API_USER</code> + <code>SIGHTENGINE_API_SECRET</code> in your environment for production-grade visual NSFW/violence/gore classification.
+      </span>
+    </div>
+    {% endif %}
+  </div>
+
+  {% if result %}
+    <div class="grid grid-4 mt-3">
+      <div class="kpi-card">
+        <div class="kpi-top">Format</div>
+        <div class="kpi-value" style="font-size:1.3rem;">{{ result.format }}</div>
+        <div class="kpi-meta mono">sha256:{{ result.sha256_prefix }}</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-top">Dimensions</div>
+        <div class="kpi-value tabular" style="font-size:1.3rem;">{{ result.dimensions }}</div>
+        <div class="kpi-meta">{{ result.size_kb }} KB</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-top">EXIF Metadata</div>
+        <div class="kpi-value" style="font-size:1.3rem;">{{ 'Present' if result.has_exif else 'Clean' }}</div>
+        <div class="kpi-meta">{{ 'GPS tag detected!' if result.has_gps else 'No GPS tag found' }}</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-top">Stored Copy</div>
+        <div class="kpi-value text-safe" style="font-size:1.3rem;">None</div>
+        <div class="kpi-meta">Purged after analysis</div>
+      </div>
+    </div>
+
+    {% include "_result_panel.html" %}
+  {% endif %}
+
+  {% if recent_images %}
+  <div class="card mt-4">
+    <div class="card-header">
+      <div class="card-title">Recent Image Screening Metadata</div>
+      <span class="badge badge-neutral">No images stored</span>
+    </div>
+    <div class="table-wrap">
+      <table class="table">
+        <thead>
+          <tr><th>Filename</th><th>Hash Prefix</th><th>Format</th><th>Size</th><th>Risk</th><th>Engine</th></tr>
+        </thead>
+        <tbody>
+          {% for img in recent_images %}
+          {% set rk = 'high' if img.risk_level == 'High Risk' else ('medium' if img.risk_level == 'Medium Risk' else 'safe') %}
+          <tr>
+            <td class="cell-truncate" style="color:var(--text);">{{ img.filename }}</td>
+            <td class="mono" style="font-size:0.78rem;">{{ img.sha256_prefix }}</td>
+            <td>{{ img.format }} ({{ img.dimensions }})</td>
+            <td class="tabular">{{ img.size_kb }} KB</td>
+            <td><span class="badge badge-{{ rk }}"><span class="dot"></span>{{ img.risk_level }}</span></td>
+            <td style="font-size:0.78rem;">{{ img.engine }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

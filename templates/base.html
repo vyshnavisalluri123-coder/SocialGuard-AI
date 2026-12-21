@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="SocialGuard AI is a standalone AI-powered social media safety dashboard for detecting fake accounts, misleading posts, spam, abuse, inappropriate text, and unsafe images.">
+  <title>{% block title %}SocialGuard AI — Social Media Safety{% endblock %}</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2314b8a6' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3l7 3v6c0 4.5-3 7.8-7 9-4-1.2-7-4.5-7-9V6l7-3z'/%3E%3Cpath d='M9.5 12.2l1.8 1.8 3.6-3.8'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+{% if session.user_id %}
+<div class="app-shell">
+  <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+  <aside class="sidebar" id="sidebar" aria-label="Main navigation">
+    <a class="sidebar-brand" href="{{ url_for('dashboard') }}">
+      <span class="brand-mark" aria-hidden="true">
+        <svg class="icon" viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4.5-3 7.8-7 9-4-1.2-7-4.5-7-9V6l7-3z"/><path d="M9.5 12.2l1.8 1.8 3.6-3.8"/></svg>
+      </span>
+      <span>Social<span class="text-accent">Guard</span> AI</span>
+    </a>
+
+    <div class="sidebar-section">
+      <div class="sidebar-label">Overview</div>
+      <a class="nav-link {{ 'active' if request.endpoint == 'dashboard' }}" href="{{ url_for('dashboard') }}">
+        <svg class="icon" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+        <span>Dashboard</span>
+      </a>
+      <a class="nav-link {{ 'active' if request.endpoint == 'alerts' }}" href="{{ url_for('alerts') }}">
+        <svg class="icon" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+        <span>Safety Alerts</span>
+        {% if active_alert_count > 0 %}<span class="nav-pill">{{ active_alert_count }}</span>{% endif %}
+      </a>
+      <a class="nav-link {{ 'active' if request.endpoint == 'scans_history' }}" href="{{ url_for('scans_history') }}">
+        <svg class="icon" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>
+        <span>Scan History</span>
+      </a>
+    </div>
+
+    <div class="sidebar-section">
+      <div class="sidebar-label">Detection Modules</div>
+      <a class="nav-link {{ 'active' if request.endpoint == 'fake_account' }}" href="{{ url_for('fake_account') }}">
+        <svg class="icon" viewBox="0 0 24 24"><circle cx="10" cy="8" r="4"/><path d="M3 20c0-3.5 3.1-6 7-6"/><path d="M17 14l4 4m0-4l-4 4"/></svg>
+        <span>Fake Account</span>
+      </a>
+      <a class="nav-link {{ 'active' if request.endpoint == 'fake_news' }}" href="{{ url_for('fake_news') }}">
+        <svg class="icon" viewBox="0 0 24 24"><path d="M4 5h16v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5z"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>
+        <span>Fake News</span>
+      </a>
+      <a class="nav-link {{ 'active' if request.endpoint == 'spam' }}" href="{{ url_for('spam') }}">
+        <svg class="icon" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>
+        <span>Spam Detection</span>
+      </a>
+      <a class="nav-link {{ 'active' if request.endpoint == 'abusive' }}" href="{{ url_for('abusive') }}">
+        <svg class="icon" viewBox="0 0 24 24"><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg>
+        <span>Abusive Language</span>
+      </a>
+      <a class="nav-link {{ 'active' if request.endpoint == 'inappropriate' }}" href="{{ url_for('inappropriate') }}">
+        <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M5.7 5.7l12.6 12.6"/></svg>
+        <span>Inappropriate Text</span>
+      </a>
+      <a class="nav-link {{ 'active' if request.endpoint == 'image_moderation_view' }}" href="{{ url_for('image_moderation_view') }}">
+        <svg class="icon" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+        <span>Image Moderation</span>
+      </a>
+    </div>
+
+    <div class="sidebar-section">
+      <div class="sidebar-label">Safety Response</div>
+      <a class="nav-link {{ 'active' if request.endpoint == 'report' }}" href="{{ url_for('report') }}">
+        <svg class="icon" viewBox="0 0 24 24"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><path d="M4 22v-7"/></svg>
+        <span>Report &amp; Block</span>
+      </a>
+    </div>
+
+    <div class="sidebar-footer">
+      <div class="user-chip">
+        <span class="avatar" aria-hidden="true">{{ (session.user_name or 'U')[0]|upper }}</span>
+        <div class="user-chip-info">
+          <div class="user-chip-name">{{ session.user_name }}</div>
+          <div class="user-chip-role">Safety Analyst</div>
+        </div>
+      </div>
+      <form method="post" action="{{ url_for('logout') }}">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn btn-ghost btn-sm btn-block">
+          <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg>
+          Sign Out
+        </button>
+      </form>
+    </div>
+  </aside>
+
+  <div class="app-main">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button type="button" class="icon-btn mobile-menu-btn" id="mobileMenuBtn" aria-label="Toggle navigation menu">
+          <svg class="icon" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+        </button>
+        <div class="topbar-title">{% block page_title %}Safety Dashboard{% endblock %}</div>
+      </div>
+      <div class="topbar-actions">
+        <span class="badge badge-neutral topbar-hide-sm">Standalone Demo</span>
+        <a href="{{ url_for('alerts') }}" class="btn btn-secondary btn-sm">
+          <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/></svg>
+          <span>Alerts{% if active_alert_count > 0 %} ({{ active_alert_count }}){% endif %}</span>
+        </a>
+        <a href="{{ url_for('fake_account') }}" class="btn btn-primary btn-sm topbar-hide-sm">New Scan</a>
+      </div>
+    </header>
+
+    <main class="page-content">
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+        <div class="flash-stack" role="status" aria-live="polite">
+          {% for category, message in messages %}
+            <div class="flash flash-{{ category }}">
+              <span>{{ message }}</span>
+              <button type="button" class="flash-close" data-dismiss-flash aria-label="Dismiss">&times;</button>
+            </div>
+          {% endfor %}
+        </div>
+        {% endif %}
+      {% endwith %}
+      {% block content %}{% endblock %}
+    </main>
+
+    <footer class="app-footer">
+      <span>SocialGuard AI &copy; {{ current_year }} &middot; Standalone Instagram safety demonstration</span>
+      <span>No Instagram passwords collected &middot; No scraping &middot; AI results are estimates only</span>
+    </footer>
+  </div>
+</div>
+{% else %}
+<header class="guest-nav">
+  <div class="container guest-nav-inner">
+    <a class="guest-brand" href="{{ url_for('index') }}">
+      <span class="brand-mark" aria-hidden="true">
+        <svg class="icon" viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4.5-3 7.8-7 9-4-1.2-7-4.5-7-9V6l7-3z"/><path d="M9.5 12.2l1.8 1.8 3.6-3.8"/></svg>
+      </span>
+      <span>Social<span class="text-accent">Guard</span> AI</span>
+    </a>
+    <nav class="guest-links" aria-label="Authentication navigation">
+      <a class="btn btn-ghost btn-sm" href="{{ url_for('login') }}">Sign In</a>
+      <a class="btn btn-primary btn-sm" href="{{ url_for('register') }}">Create Account</a>
+    </nav>
+  </div>
+</header>
+
+<main class="container" style="flex:1; padding-top: 1.25rem; padding-bottom: 2.5rem;">
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+    <div class="flash-stack" role="status" aria-live="polite">
+      {% for category, message in messages %}
+        <div class="flash flash-{{ category }}">
+          <span>{{ message }}</span>
+          <button type="button" class="flash-close" data-dismiss-flash aria-label="Dismiss">&times;</button>
+        </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+  {% endwith %}
+  {% block guest_content %}{% endblock %}
+</main>
+
+<footer class="app-footer">
+  <div class="container flex flex-wrap items-center justify-between gap-2">
+    <span>SocialGuard AI &copy; {{ current_year }} &middot; Standalone social media safety platform</span>
+    <span>Never collects Instagram passwords &middot; Results are AI estimates, not proof</span>
+  </div>
+</footer>
+{% endif %}
+<script src="{{ url_for('static', filename='js/script.js') }}"></script>
+</body>
+</html>
