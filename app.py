@@ -20,6 +20,7 @@ import csv
 import hmac
 import io
 import json
+import logging
 import os
 import re
 import secrets
@@ -41,6 +42,7 @@ from flask import (
     session,
     url_for,
 )
+from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.security import check_password_hash, generate_password_hash
 
 import image_moderation
@@ -49,12 +51,19 @@ import ml
 BASE = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_DB = os.path.join(BASE, "database.db")
 SECRET_FILE = os.path.join(BASE, ".secret_key")
+IS_RENDER = os.environ.get("RENDER", "").lower() in ("1", "true", "yes")
+logger = logging.getLogger(__name__)
 
 
 def _load_or_create_secret_key():
     env_key = os.environ.get("SECRET_KEY")
     if env_key:
         return env_key
+    if IS_RENDER:
+        logger.warning(
+            "SECRET_KEY environment variable is not set on Render. "
+            "Set SECRET_KEY in Render Environment Variables so sessions remain stable across restarts."
+        )
     try:
         if os.path.exists(SECRET_FILE):
             with open(SECRET_FILE, "r", encoding="utf-8") as fh:
@@ -74,13 +83,16 @@ def _load_or_create_secret_key():
 
 
 app = Flask(__name__)
+if IS_RENDER or os.environ.get("TRUST_PROXY") == "1":
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1, x_prefix=1)
+
 app.config.update(
     SECRET_KEY=_load_or_create_secret_key(),
     DATABASE=os.environ.get("DATABASE_PATH", DEFAULT_DB),
     MAX_CONTENT_LENGTH=6 * 1024 * 1024,  # 6 MB hard limit (5 MB checked in image_moderation)
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SAMESITE="Lax",
-    SESSION_COOKIE_SECURE=os.environ.get("SESSION_COOKIE_SECURE", "0") == "1",
+    SESSION_COOKIE_SECURE=os.environ.get("SESSION_COOKIE_SECURE", "1" if IS_RENDER else "0") == "1",
     PERMANENT_SESSION_LIFETIME=timedelta(hours=8),
     CSRF_ENABLED=True,
 )
