@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}Report & Block - SocialGuard AI{% endblock %}
+{% block content %}
+<div class="row g-4">
+  <div class="col-lg-5">
+    <div class="sg-card">
+      <h4>Save a suspicious account</h4>
+      <form method="post">
+        <div class="mb-3"><label class="form-label">Username</label>
+          <input name="username" class="form-control" required maxlength="31" placeholder="e.g. fake_user123"></div>
+        <div class="mb-3"><label class="form-label">Reason</label>
+          <select name="reason" class="form-select" required>
+            {% for r in ['Fake account','Spam','Harassment / abuse','Inappropriate content','Misinformation','Other'] %}<option>{{ r }}</option>{% endfor %}
+          </select></div>
+        <div class="mb-3"><label class="form-label">Notes (optional)</label>
+          <textarea name="notes" class="form-control" rows="3" maxlength="500"></textarea></div>
+        <button class="btn btn-sg">Save</button>
+      </form>
+    </div>
+    <div class="sg-card mt-4">
+      <h5>How to report on Instagram</h5>
+      <ol class="mb-3">
+        <li>Open the profile (or the comment/post).</li>
+        <li>Tap the <strong>&#8943; / &#8942;</strong> menu.</li>
+        <li>Tap <strong>Report</strong> and choose the closest reason.</li>
+        <li>Follow the on-screen steps and submit.</li>
+      </ol>
+      <h5>How to block</h5>
+      <ol class="mb-3">
+        <li>Open the profile, tap the <strong>&#8943;</strong> menu.</li>
+        <li>Tap <strong>Block</strong> and confirm.</li>
+      </ol>
+      <h5>Stay safe</h5>
+      <ul class="mb-2">
+        <li>Don't click unknown links or share passwords/OTPs.</li>
+        <li>Keep screenshots as evidence before blocking.</li>
+        <li>For threats or blackmail, tell a trusted adult and contact local cybercrime authorities.</li>
+      </ul>
+      <small class="text-white-50">SocialGuard AI never logs into or controls your Instagram account. Menu names may vary by app version.</small>
+    </div>
+  </div>
+  <div class="col-lg-7">
+    <div class="sg-card"><h4>My saved reports</h4>
+      {% if reports %}
+      <div class="table-responsive"><table class="table table-dark align-middle">
+        <thead><tr><th>Account</th><th>Reason</th><th>Notes</th><th>Saved</th><th></th></tr></thead>
+        <tbody>
+        {% for r in reports %}
+        <tr><td>@{{ r.username }}</td><td>{{ r.reason }}</td><td>{{ r.notes or '-' }}</td><td><small>{{ r.created_at }}</small></td>
+          <td><form method="post" action="{{ url_for('delete_report', rid=r.id) }}" onsubmit="return confirm('Remove this entry?')">
+            <button class="btn btn-sm btn-outline-danger">Delete</button></form></td></tr>
+        {% endfor %}
+        </tbody></table></div>
+      {% else %}<p class="text-white-50 mb-0">Nothing saved yet.</p>{% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

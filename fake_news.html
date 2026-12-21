@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Fake News Detection - SocialGuard AI{% endblock %}
+{% block content %}
+{% set tool_title = "Fake News Detection" %}
+{% set tool_desc = "Paste a news headline, post or claim. The tool looks for misleading wording patterns. It cannot prove whether something is true or false; verify with trusted sources." %}
+{% set tool_placeholder = "Paste the news text or claim here..." %}
+{% set tool_note = "Checks language patterns only" %}
+{% include "_text_tool.html" %}
+{% endblock %}
