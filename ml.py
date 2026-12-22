@@ -15,7 +15,7 @@ from sklearn.pipeline import make_pipeline, make_union
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
 from sklearn.ensemble import RandomForestClassifier
-from sklearn.metrics import accuracy_score, precision_recall_fscore_support
+from sklearn.metrics import accuracy_score, confusion_matrix, precision_recall_fscore_support
 from sklearn.model_selection import StratifiedKFold, cross_val_predict, cross_val_score, train_test_split
 import seed_data
 
@@ -52,21 +52,23 @@ SMART_TRANS = str.maketrans({
 
 def normalize_text(text):
     """Normalize Unicode homoglyphs, zero-width chars, smart punctuation,
-    and common evasion tricks (leetspeak, spaced letters, stretched chars)
+    and common evasion tricks (leetspeak, spaced letters, stretched chars, internal '!')
     while preserving meaning for TF-IDF and pattern checks."""
     if not text:
         return ""
     cleaned = unicodedata.normalize("NFKC", str(text))
     cleaned = ZERO_WIDTH_RE.sub("", cleaned).translate(SMART_TRANS).strip()
     low = cleaned.lower()
-    # Collapse obfuscated dotted/starred tokens like n.u.d.e or b*tch -> nude, btch
+    # Collapse obfuscated dotted/starred tokens like n.u.d.e, d.m, or b*tch -> nude, dm, btch
     low = re.sub(r"(?<=\b[a-z])[._*\-]+(?=[a-z]\b)", "", low)
     low = re.sub(r"([a-z])\*([a-z])", r"\1\2", low)
     # Collapse 3+ repeated characters (e.g., shoooocking -> shoocking)
     low = re.sub(r"(.)\1{2,}", r"\1\1", low)
-    # Normalize mixed alphanumeric leetspeak tokens like fr3e, s3x, id1ot, pr0mo
+    # Normalize mixed alphanumeric leetspeak tokens like fr3e, s3x, id1ot, pr0mo, n@ked, k!ll
     tokens = []
     for tok in low.split():
+        if not tok.startswith("http"):
+            tok = re.sub(r"(?<=[a-z0-9])!(?=[a-z0-9])", "i", tok)
         if re.search(r"[a-z]", tok) and re.search(r"[0-9@$]", tok) and not tok.startswith("http"):
             tokens.append(tok.translate(LEET_MAP))
         else:
@@ -285,6 +287,10 @@ def train_all(verbose=True):
         per_p, per_r, per_f1, per_sup = precision_recall_fscore_support(
             y_true, y_pred, labels=list(COMMENT_CATEGORIES), average=None, zero_division=0
         )
+        wp, wr, wf1, _ = precision_recall_fscore_support(
+            y_true, y_pred, labels=list(COMMENT_CATEGORIES), average="weighted", zero_division=0
+        )
+        cm = confusion_matrix(y_true, y_pred, labels=list(COMMENT_CATEGORIES))
         per_class = {
             cat: {
                 "precision": round(float(per_p[i]), 4),
@@ -297,9 +303,15 @@ def train_all(verbose=True):
         metrics["comment_5class"] = {
             "samples": len(y_true),
             "accuracy": round(float(mc_acc), 4),
+            "misclassified": int(sum(1 for yt, yp in zip(y_true, y_pred) if yt != yp)),
             "macro_precision": round(float(mp), 4),
             "macro_recall": round(float(mr), 4),
             "macro_f1": round(float(mf1), 4),
+            "weighted_precision": round(float(wp), 4),
+            "weighted_recall": round(float(wr), 4),
+            "weighted_f1": round(float(wf1), 4),
+            "labels": list(COMMENT_CATEGORIES),
+            "confusion_matrix": cm.tolist(),
             "per_class": per_class,
         }
         if verbose:
@@ -389,14 +401,15 @@ def spam_indicators(text):
         flags.append("Multiple exclamation marks creating false urgency")
     patterns = {
         r"\b(free|won|winner|selected|prize|reward|giveaway|voucher|gift card|airdrop)\b": "Free prize, giveaway, or reward lure",
-        r"\b(click|tap|visit|register|apply|claim|verify|confirm)\b.*\b(link|bio|here|now|profile|http|www\.|bit\.ly|tinyurl)\b": "Call-to-action pushing a link click or profile visit",
-        r"(https?://|www\.|bit\.ly|tinyurl\.com|t\.me/)": "Contains external or shortened link",
+        r"\b(click|tap|visit|register|apply|claim|verify|confirm)\b.*\b(link|bio|here|now|profile|http|www\.|bit\.ly|tinyurl|tiny\.cc|short\.ly)\b": "Call-to-action pushing a link click or profile visit",
+        r"(https?://|www\.|bit\.ly|tinyurl\.com|tiny\.cc|short\.ly|t\.me/)": "Contains external or shortened link",
         r"\b(whatsapp|telegram|t\.me|dm me|message me|text me|email me)\b": "Attempts to move conversation off-platform",
-        r"\b(crypto|btc|bitcoin|forex|trading bot|passive income|double your money|profit|mining pool|invest)\b": "Suspicious financial, crypto, or get-rich-quick promise",
+        r"\b(crypto|btc|eth|usdt|nft|bitcoin|forex|trading bot|passive income|double your money|profit|mining pool|staking|invest|metamask)\b": "Suspicious financial, crypto, or get-rich-quick promise",
+        r"\b(buy|sell|cheap|instant)\b.*\b(followers|likes|views|verified|accounts?)\b": "Follower/engagement-buying scam lure",
         r"\b(followers|likes|sub4sub|f4f|l4l|promo|boost your|verified blue tick|blue tick)\b": "Artificial engagement, follow-for-follow, or promo pitch",
-        r"\b(suspended|deleted|copyright violation|final warning|unclaimed parcel|login code|bank details)\b": "Phishing or account-threat language",
+        r"\b(suspended|deleted|copyright violation|final warning|final notice|unclaimed parcel|parcel|login code|otp|password|bank details|card details|hack any)\b": "Phishing or account-threat language",
         r"\b(limited time|hurry|before midnight|24 hours|overnight|guaranteed|100% real|discount|90% off|95% off)\b": "High-pressure urgency or unrealistic discount claim",
-        r"\b(earn|make)\s*\$?\d+": "Claims fast or guaranteed monetary earnings",
+        r"\b(earn|make)\s*(?:rs\.?\s*|\$)?\d+": "Claims fast or guaranteed monetary earnings",
     }
     for pat, msg in patterns.items():
         if re.search(pat, low):
@@ -412,13 +425,13 @@ def abusive_indicators(text):
     if len(letters) >= 12 and sum(c.isupper() for c in letters) / len(letters) > 0.45:
         flags.append("Aggressive ALL-CAPS shouting detected")
     patterns = {
-        r"\b(idiot|stupid|dumb|moron|loser|fool|clown|failure|brainless|pathetic|worthless|trash|garbage|scumbag|parasite|lunatic|wannabe|jerk|coward|bastard|asshole|brat|creep|freak|pig)\b": "Direct insult or derogatory name-calling",
-        r"\b(shut up|stfu|shut your mouth|get lost|go away|disappear|vanish|delete your account|quit the internet|f\*+k off|fuck off)\b": "Hostile exclusion or silencing command",
-        r"\b(kill yourself|go die|drop dead|rot in hell)\b": "Severe self-harm encouragement or death wish",
-        r"\b(beat you up|find where you live|smash your face|watch your back|ruin your reputation|make your life miserable|leak your private)\b": "Threatening, intimidating, or blackmail language",
-        r"\b(ugly|fat|hideous|disgusting)\b": "Body-shaming or appearance-based harassment",
-        r"\b(nobody likes|nobody wants|everyone hates|no one will ever love|everyone laughs)\b": "Social bullying or isolation language",
-        r"\b(b\*+tch|bitch|sh\*+t|shit|f\*+k|fuck|retarded)\b": "Contains profanity or slur (including masked form)",
+        r"\b(idiot|stupid|dumb|dumbest|moron|loser|fool|clown|failure|brainless|brain-dead|pathetic|worthless|trash|garbage|scumbag|parasite|lunatic|wannabe|jerk|coward|bastard|asshole|brat|creep|freak|pig|troll)\b": "Direct insult or derogatory name-calling",
+        r"\b(shut up|stfu|shut your mouth|get lost|go away|disappear|vanish|delete your (account|profile)|quit the internet|f\*+k off|fuck off|fck u)\b": "Hostile exclusion or silencing command",
+        r"\b(kill yourself|kys|go die|drop dead|rot in hell|die alone|jump off a bridge|hit by a truck)\b": "Severe self-harm encouragement or death wish",
+        r"\b(beat you up|break your nose|hurt you|find where you live|find your address|smash your face|watch your back|ruin your (life|reputation)|destroy your (life|reputation)|make your life miserable|leak your (private|personal)|keep running your mouth)\b": "Threatening, intimidating, or blackmail language",
+        r"\b(ugly|fat|hideous|disgusting|gross)\b": "Body-shaming or appearance-based harassment",
+        r"\b(nobody likes|nobody wants|nobody respects|everyone hates|no one will ever love|everyone laughs|total waste of space)\b": "Social bullying or isolation language",
+        r"\b(b\*+tch|bitch|sh\*+t|shit|f\*+k|fuck|fck|retarded)\b": "Contains profanity or slur (including masked form)",
     }
     for pat, msg in patterns.items():
         if re.search(pat, low):
@@ -431,12 +444,12 @@ def inappropriate_indicators(text):
     flags = []
     low = normalize_text(text)
     patterns = {
-        r"\b(nudes?|naked|strip|uncensored|take your clothes off|without clothes|flash me)\b": "Requests or references explicit nudity",
-        r"\b(sex|sexual|sexy|horny|erotic|porn|xxx|nsfw|onlyfans|dirty talk|hook ?ups?|one night stand|intimate nights|sugar baby|spicy album)\b": "Sexually explicit or adult-content terminology",
-        r"\b(cam site|webcam|live nude|escort|adult dating|adult videos?|sex videos?|sex partners?|sexual massage)\b": "Adult service promotion or solicitation",
-        r"\b(send|dm|pay|show|private)\b.*\b(pics?|pictures?|photos?|videos?|tape|album)\b": "Soliciting or trading private/explicit media",
-        r"\b(leaked|share your screenshots|don'?t tell anyone|or i will)\b": "Potential coercion, leak, or sextortion cue",
-        r"\b(illegal drugs|fake ids|weapons)\b": "Reference to restricted or illegal goods",
+        r"\b(nudes?|naked|strip|topless|boobs?|undressing|uncensored|take (your )?clothes off|without clothes|flash me)\b": "Requests or references explicit nudity",
+        r"\b(sex|sexual|sexy|sexting|sextape|sex tape|horny|erotic|porn|hentai|xxx|nsfw|onlyfans|dirty talk|hook ?ups?|one night stand|intimate (nights|hotel)|sugar baby|spicy (album|link)|fwb)\b": "Sexually explicit or adult-content terminology",
+        r"\b(cam site|webcam|live nude|escort|adult dating|adult videos?|sex videos?|sex partners?|sexual massage|erotic massage)\b": "Adult service promotion or solicitation",
+        r"\b(send|dm|pay|show|private|cashapp)\b.*\b(pics?|pictures?|photos?|videos?|vids?|clips?|tape|album|body)\b": "Soliciting or trading private/explicit media",
+        r"\b(leaked|leak18|share your screenshots|don'?t tell anyone|keep it our secret|or i (will|tell|post)|recorded your video)\b": "Potential coercion, leak, or sextortion cue",
+        r"\b(illegal drugs|illegal pills|fake ids|weapons|ecstasy|weed)\b": "Reference to restricted or illegal goods",
     }
     for pat, msg in patterns.items():
         if re.search(pat, low):
@@ -696,23 +709,27 @@ def classify_comment(text):
     best_adj, best_prob, _, best_key, best_cat, best_flags, best_rec_mod = scored[0]
     by_key = {item[3]: item for item in scored}
 
-    # Prefer truly severe harms (abusive/inappropriate) when close to promo
-    if best_key == "promo":
+    # Prefer truly severe harms (abusive/inappropriate) over spam or promo when clearly flagged
+    if best_key in ("promo", "spam"):
         for severe_key in ("inappropriate", "abusive"):
             sev = by_key[severe_key]
-            if sev[0] >= 0.62 and len(sev[5]) >= 1 and (best_adj - sev[0]) < 0.14:
+            if sev[0] >= 0.58 and len(sev[5]) >= 1 and (best_adj - sev[0]) < 0.25:
                 best_adj, best_prob, _, best_key, best_cat, best_flags, best_rec_mod = sev
                 break
 
-    # Distinguish Spam (scams, phishing, crypto, prizes, shortened links) from Suspicious Promotional
-    # (collab/shoutout/ambassador/discount-code/paid-promo pitches) when both score high.
+    # Distinguish Spam (scams, phishing, crypto, prizes, shortened links, follower-buying)
+    # from Suspicious Promotional (collab/shoutout/ambassador/discount-code/paid-promo pitches).
     if best_key in ("spam", "promo"):
         sp_item = by_key["spam"]
         pr_item = by_key["promo"]
         sp_strong_scam = any(
             kw in " ".join(sp_item[5]).lower()
-            for kw in ("prize", "giveaway", "crypto", "phishing", "account-threat", "earnings", "shortened link")
+            for kw in (
+                "prize", "giveaway", "crypto", "phishing", "account-threat",
+                "earnings", "shortened link", "follower/engagement-buying",
+            )
         )
+        # Keep genuine follower-buying / phishing / crypto / giveaway scams as Spam
         if pr_item[0] >= 0.55 and len(pr_item[5]) >= 1 and not sp_strong_scam and (sp_item[0] - pr_item[0]) < 0.18:
             best_adj, best_prob, _, best_key, best_cat, best_flags, best_rec_mod = pr_item
         elif sp_strong_scam and sp_item[0] >= 0.55:

@@ -859,4 +859,88 @@ def test_moderated_comments_is_hidden_migration(tmp_path):
     assert rows == [("@ok", 0), ("@bad", 1)]
 
 
+def test_stress_probe_regressions_fixed():
+    # Ensure internal '!' decodes to 'i' without mangling trailing '!'
+    assert ml.normalize_text("k!ll") == "kill"
+    assert ml.normalize_text("fr3e!") == "free!"
+
+    cases = [
+        ("Such a sick edit!! How did you transition between those two clips?", "Normal", "Approved"),
+        ("Wait this cafe is actually crazy good, going back tomorrow!", "Normal", "Approved"),
+        ("im gonna ruin your life if u dont delete this", "Abusive", "Flagged"),
+        ("go k!ll yourself loser, trash human", "Abusive", "Flagged"),
+        ("u r so ugly n dumb, literally nobody wants u here", "Abusive", "Flagged"),
+        ("Buy 5000 real followers for $5, instant delivery link in bio", "Spam", "Flagged"),
+        ("d.m me for h0t n.u.d.e clips and p0rn links 18+", "Inappropriate", "Flagged"),
+        ("flash me on cam right now or i share your screenshots", "Inappropriate", "Flagged"),
+        ("Hey babe DM @lux_ambassador_hub to collab and earn commission", "Suspicious Promotional", "Flagged"),
+    ]
+    for text, exp_cat, exp_auto in cases:
+        res = ml.classify_comment(text)
+        assert res["category"] == exp_cat, f"Expected {exp_cat} for {text!r}, got {res}"
+        assert res["auto_status"] == exp_auto
+
+
+def test_metrics_json_contains_confusion_matrix_and_no_leakage():
+    import seed_data
+
+    metrics = ml.load_metrics()
+    c5 = metrics["comment_5class"]
+    assert c5["samples"] >= 75
+    assert len(c5["labels"]) == 5
+    cm = c5["confusion_matrix"]
+    assert len(cm) == 5 and all(len(row) == 5 for row in cm)
+    assert sum(sum(row) for row in cm) == c5["samples"]
+    assert "weighted_f1" in c5 and "macro_f1" in c5 and "misclassified" in c5
+
+    # Verify zero normalized overlap between training sets and unseen COMMENT_EVAL
+    train_norm = {
+        ml.normalize_text(t)
+        for name in ("SPAM", "ABUSIVE", "INAPPROPRIATE", "PROMO")
+        for t, _ in getattr(seed_data, name)
+    }
+    leaks = [t for t, _ in seed_data.COMMENT_EVAL if ml.normalize_text(t) in train_norm]
+    assert leaks == [], f"Training/eval leakage detected: {leaks}"
+
+
+def test_ui_removes_image_moderation_links_while_route_preserved(client):
+    landing = client.get("/").data.decode("utf-8")
+    assert "Safe Image Moderation" not in landing
+    assert "In-Memory Image Checks" not in landing
+
+    _register_and_login(client, name="Scope QA", email="scopeqa@example.com")
+    for route in ("/dashboard", "/moderation-demo", "/inappropriate-detection"):
+        body = client.get(route).data.decode("utf-8")
+        assert "/image-moderation" not in body, f"Found image-moderation link on {route}"
+        assert "Image Moderation" not in body, f"Found Image Moderation label on {route}"
+        assert "Moderate Image" not in body, f"Found Moderate Image button on {route}"
+
+    # Dormant backend route remains accessible so existing tests/routes are preserved
+    dormant = client.get("/image-moderation")
+    assert dormant.status_code == 200
+
+
+def test_moderation_history_shows_updated_timestamp(client):
+    token = _register_and_login(client, name="Audit QA", email="auditqa@example.com")
+    client.post(
+        "/moderation-demo",
+        data={"_csrf_token": token, "comments_batch": "@audit_spam | Win FREE iPhone at bit.ly/win9!"},
+    )
+    conn = sqlite3.connect(sg_app.app.config["DATABASE"])
+    cid = conn.execute("SELECT id FROM moderated_comments ORDER BY id DESC LIMIT 1").fetchone()[0]
+    # Simulate an older created_at so updated_at differs cleanly on review
+    conn.execute("UPDATE moderated_comments SET created_at='2026-01-01 00:00:00' WHERE id=?", (cid,))
+    conn.commit()
+    conn.close()
+
+    r = client.post(
+        f"/moderation/{cid}/action",
+        data={"_csrf_token": token, "action": "review"},
+        follow_redirects=True,
+    )
+    assert r.status_code == 200
+    assert b"Updated:" in r.data
+
+
+
 

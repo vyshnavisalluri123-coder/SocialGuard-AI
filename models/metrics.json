@@ -1,27 +1,27 @@
 {
   "spam": {
-    "samples": 100,
-    "cv_accuracy": 0.93,
-    "cv_std": 0.051,
-    "cv_precision": 0.9057,
-    "cv_recall": 0.96,
-    "cv_f1": 0.932
+    "samples": 130,
+    "cv_accuracy": 0.9385,
+    "cv_std": 0.0576,
+    "cv_precision": 0.9385,
+    "cv_recall": 0.9385,
+    "cv_f1": 0.9385
   },
   "abusive": {
-    "samples": 100,
-    "cv_accuracy": 0.88,
-    "cv_std": 0.0678,
-    "cv_precision": 0.8654,
+    "samples": 140,
+    "cv_accuracy": 0.8929,
+    "cv_std": 0.0598,
+    "cv_precision": 0.8873,
     "cv_recall": 0.9,
-    "cv_f1": 0.8824
+    "cv_f1": 0.8936
   },
   "inappropriate": {
-    "samples": 80,
-    "cv_accuracy": 0.9375,
-    "cv_std": 0.0,
-    "cv_precision": 0.973,
-    "cv_recall": 0.9,
-    "cv_f1": 0.9351
+    "samples": 120,
+    "cv_accuracy": 0.9333,
+    "cv_std": 0.0204,
+    "cv_precision": 0.9062,
+    "cv_recall": 0.9667,
+    "cv_f1": 0.9355
   },
   "news": {
     "samples": 80,
@@ -32,12 +32,12 @@
     "cv_f1": 0.962
   },
   "promo": {
-    "samples": 60,
-    "cv_accuracy": 1.0,
-    "cv_std": 0.0,
+    "samples": 120,
+    "cv_accuracy": 0.9917,
+    "cv_std": 0.0167,
     "cv_precision": 1.0,
-    "cv_recall": 1.0,
-    "cv_f1": 1.0
+    "cv_recall": 0.9833,
+    "cv_f1": 0.9916
   },
   "fake_account": {
     "samples": 2400,
@@ -45,41 +45,89 @@
     "features": 12
   },
   "comment_5class": {
-    "samples": 30,
-    "accuracy": 0.9667,
-    "macro_precision": 0.9714,
-    "macro_recall": 0.9667,
-    "macro_f1": 0.9664,
+    "samples": 75,
+    "accuracy": 0.96,
+    "misclassified": 3,
+    "macro_precision": 0.9617,
+    "macro_recall": 0.96,
+    "macro_f1": 0.9604,
+    "weighted_precision": 0.9617,
+    "weighted_recall": 0.96,
+    "weighted_f1": 0.9604,
+    "labels": [
+      "Normal",
+      "Spam",
+      "Abusive",
+      "Inappropriate",
+      "Suspicious Promotional"
+    ],
+    "confusion_matrix": [
+      [
+        15,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        14,
+        0,
+        0,
+        1
+      ],
+      [
+        0,
+        0,
+        15,
+        0,
+        0
+      ],
+      [
+        0,
+        1,
+        0,
+        14,
+        0
+      ],
+      [
+        0,
+        1,
+        0,
+        0,
+        14
+      ]
+    ],
     "per_class": {
       "Normal": {
         "precision": 1.0,
         "recall": 1.0,
         "f1": 1.0,
-        "support": 6
+        "support": 15
       },
       "Spam": {
-        "precision": 1.0,
-        "recall": 0.8333,
-        "f1": 0.9091,
-        "support": 6
+        "precision": 0.875,
+        "recall": 0.9333,
+        "f1": 0.9032,
+        "support": 15
       },
       "Abusive": {
         "precision": 1.0,
         "recall": 1.0,
         "f1": 1.0,
-        "support": 6
+        "support": 15
       },
       "Inappropriate": {
         "precision": 1.0,
-        "recall": 1.0,
-        "f1": 1.0,
-        "support": 6
+        "recall": 0.9333,
+        "f1": 0.9655,
+        "support": 15
       },
       "Suspicious Promotional": {
-        "precision": 0.8571,
-        "recall": 1.0,
-        "f1": 0.9231,
-        "support": 6
+        "precision": 0.9333,
+        "recall": 0.9333,
+        "f1": 0.9333,
+        "support": 15
       }
     }
   }

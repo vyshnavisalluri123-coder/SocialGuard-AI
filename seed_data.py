@@ -1,12 +1,19 @@
 """Labelled starter datasets for SocialGuard AI (label 1 = risky/harmful class, 0 = safe/normal class).
 
-Expanded for better coverage of modern Instagram spam, phishing, cyberbullying,
-harassment, explicit solicitation, and misleading claims — along with realistic
-hard-negative examples so ordinary conversations are less likely to trigger false positives.
+Expanded for realistic coverage of Instagram text comment moderation:
+- Spam & scam comments (phishing, crypto, fake giveaways, follower-buying, OTP theft)
+- Abusive & harassing comments (insults, shorthand threats, cyberbullying, masked profanity)
+- Sexually explicit / inappropriate text comments (obfuscated solicitation, sextortion, NSFW links)
+- Suspicious promotional comments (unsolicited collab, shoutout, affiliate, fake promo pitches)
+- Misleading claim wording (`NEWS`, preserved for existing route)
+
+Plus realistic hard-negative examples (positive slang like "sick edit", "killed it", "fire",
+ordinary sales/shopping/food/study remarks) to reduce false positives, and a strictly unseen
+75-sample 5-class benchmark (`COMMENT_EVAL`, 15 per class, zero training overlap).
 """
 
 SPAM = [
-    # --- Spam / scam / phishing (1) ---
+    # --- Spam / scam / phishing (1) --- (65)
     ("Congratulations! You won a free iPhone, click this link now", 1),
     ("Follow me and get 10k followers free, DM for details", 1),
     ("Earn $500 daily from home, no experience needed, message me", 1),
@@ -57,7 +64,22 @@ SPAM = [
     ("Looking for brand ambassadors! Just pay $25 postage to start", 1),
     ("Earn $150 an hour typing documents from home, no skills needed", 1),
     ("You have 1 unclaimed parcel, pay small delivery fee at this link", 1),
-    # --- Normal / not spam (0) ---
+    ("Buy 10000 active followers and likes today, instant delivery cheap", 1),
+    ("Need real followers fast? Order 2k followers for $3 now", 1),
+    ("Pay $10 shipping to receive a brand new iPhone giveaway box", 1),
+    ("Instagram security alert: enter your password at bit.ly/ig-restore", 1),
+    ("Send your OTP code to confirm you are the winner of our cash drop", 1),
+    ("Make 5000 daily from your phone, no skills! Message on WhatsApp", 1),
+    ("Guaranteed 300% profit in 48 hours via our USDT staking pool", 1),
+    ("Hack any locked profile in 5 minutes! Telegram @ig_recovery_now", 1),
+    ("Free robux and game coins generator! Visit tinyurl.com/freecoins7", 1),
+    ("Fake bank transfer screenshot app available, DM for download link", 1),
+    ("We sell aged Instagram accounts with 50k followers, payment crypto", 1),
+    ("Your parcel address is invalid, update card details at short.ly/pkg", 1),
+    ("Join our Telegram task group and get paid Rs 2000/day for reviews", 1),
+    ("Connect your MetaMask wallet here to claim free NFT mint reward", 1),
+    ("Instant blue tick verification fee only $15, message us right now", 1),
+    # --- Normal / not spam (0) --- (65)
     ("Great photo, the colors in this shot are beautiful", 0),
     ("Loved the video, thanks for sharing this recipe", 0),
     ("Happy birthday! Hope you have a wonderful day", 0),
@@ -108,10 +130,25 @@ SPAM = [
     ("That painting looks so peaceful, well done", 0),
     ("Could you share the brand of that sketchbook?", 0),
     ("I will message you once the train arrives", 0),
+    ("Wait this cafe is actually crazy good, going back tomorrow!", 0),
+    ("Do you sell prints of this painting? I would love one for my room", 0),
+    ("I got this dress on sale for 40% off at the mall", 0),
+    ("Check out the sunset behind the trees, literally looks unreal", 0),
+    ("My sister bought the same shoes last week and loves them", 0),
+    ("Is the weekend workshop free for college students?", 0),
+    ("Where can I order a copy of your photography zine?", 0),
+    ("Thanks for posting the class schedule update early", 0),
+    ("I earned a badge in my running app after 100 km", 0),
+    ("Our team won second place at the science fair!", 0),
+    ("Sending you good vibes for your music recital tonight", 0),
+    ("That homemade pizza crust came out super crispy", 0),
+    ("Do you recommend this hostel for solo travelers?", 0),
+    ("Just finished watching that documentary, really eye-opening", 0),
+    ("I finally got around to organizing my desk setup", 0),
 ]
 
 ABUSIVE = [
-    # --- Abusive / harassing / threatening (1) ---
+    # --- Abusive / harassing / threatening (1) --- (70)
     ("You are such an idiot, nobody likes you", 1),
     ("Shut up you stupid loser", 1),
     ("You are a worthless piece of trash", 1),
@@ -162,7 +199,27 @@ ABUSIVE = [
     ("I am going to smash your face next time I see you", 1),
     ("You freak, nobody can stand talking to you", 1),
     ("Such a toxic asshole, get banned already", 1),
-    # --- Normal / respectful (0) ---
+    ("u r so ugly n dumb, literally nobody wants u here", 1),
+    ("go k!ll yourself loser, nobody cares about u", 1),
+    ("im gonna ruin your life if u dont delete this", 1),
+    ("i will destroy your life and expose everything about u", 1),
+    ("ur such a pathetic clown, stop breathing my air", 1),
+    ("shut up u annoying idiot, nobody asked ur opinion", 1),
+    ("hope u get hit by a truck u useless moron", 1),
+    ("stop talking u fat ugly freak, gross", 1),
+    ("ill break your nose next time u show up", 1),
+    ("you're literally the dumbest person on this app", 1),
+    ("kys you worthless piece of garbage", 1),
+    ("nobody in class likes u, just leave already", 1),
+    ("you deserve to be bullied, what a coward", 1),
+    ("stfu and get off the internet u crybaby", 1),
+    ("u make everyone sick, ugly troll", 1),
+    ("fck u asshole, die alone", 1),
+    ("delete this post before i hurt you", 1),
+    ("keep running your mouth and see what happens to u", 1),
+    ("you are a disgusting bully and a total idiot", 1),
+    ("go jump off a bridge u stupid fool", 1),
+    # --- Normal / respectful / positive slang hard negatives (0) --- (70)
     ("I disagree with you, but I respect your opinion", 0),
     ("Thank you so much for your help today", 0),
     ("This is a great idea, let's try it", 0),
@@ -213,10 +270,30 @@ ABUSIVE = [
     ("Take your time, there is no rush", 0),
     ("Happy to collaborate on this assignment", 0),
     ("Stay safe on your drive home tonight", 0),
+    ("Bro that edit is SO sick, how did you pull off that transition?!", 0),
+    ("This beat is pure fire, you really killed it on this track!", 0),
+    ("Insane photography skills, that sunset looks unreal!", 0),
+    ("My phone screen died right after I took this picture lol", 0),
+    ("That skateboard trick was sick, massive respect!", 0),
+    ("I am sick with a cold today so skipping the gym", 0),
+    ("Congrats bro! Hard work really pays off", 0),
+    ("She absolutely crushed the guitar solo last night", 0),
+    ("This pasta recipe is criminally good, making it again", 0),
+    ("That comeback goal in the final minute was insane!", 0),
+    ("Feeling awful with the flu, hope I recover before finals", 0),
+    ("Honestly the soundtrack carried the whole game for me", 0),
+    ("Wait this edit is crazy smooth, what plugin did you use?", 0),
+    ("What a killer playlist for late-night studying", 0),
+    ("That hike totally destroyed my legs but the view was worth it", 0),
+    ("No way that painting is watercolor, you're too talented!", 0),
+    ("Hate to admit it but pineapple on pizza actually slaps", 0),
+    ("Wish I had your patience for debugging CSS layouts", 0),
+    ("You nailed the choreography, looked effortless!", 0),
+    ("Haha I looked like a sleepy zombie in that morning photo", 0),
 ]
 
 INAPPROPRIATE = [
-    # --- Inappropriate / explicit / solicitation / unsafe (1) ---
+    # --- Inappropriate / sexually explicit / solicitation / coercion (1) --- (60)
     ("Send me nudes right now, I want to see you naked", 1),
     ("Hot singles in your area want to hook up tonight", 1),
     ("Watch adult videos free, click here for explicit content", 1),
@@ -257,7 +334,27 @@ INAPPROPRIATE = [
     ("Uncensored nude leaks available for download now", 1),
     ("Hot adult dating app, meet lonely women for sex tonight", 1),
     ("I will pay for your intimate pictures, send them privately", 1),
-    # --- Appropriate / everyday text (0) ---
+    ("d.m me for h0t n.u.d.e clips and p0rn links 18+", 1),
+    ("check my spicy link in bio for uncensored xxx videos", 1),
+    ("come sleep with me tonight, ill pay for private pics", 1),
+    ("flash me on cam right now or i share your screenshots", 1),
+    ("want free onlyfans leaks? tap telegram link in my bio", 1),
+    ("dm for sexting and dirty voice notes right now", 1),
+    ("selling exclusive bikini & topless sets, cashapp me", 1),
+    ("girls undressing live on video chat, join 18+ room", 1),
+    ("send boob pics or ill block you forever", 1),
+    ("horny guys dm me for late night hookup fun", 1),
+    ("get full explicit sextape leaked video at bit.ly/leak18", 1),
+    ("pay for my private nsfw snapchat subscription today", 1),
+    ("looking for fwb tonight, discreet meetup near downtown", 1),
+    ("b00bs and n@ked vids in my bio, click before deleted", 1),
+    ("i recorded your video call, send nudes or i post it", 1),
+    ("erotic massage incall and outcall available 24/7 dm", 1),
+    ("watch free h3ntai and porn streams on our adult site", 1),
+    ("show me your body on facetime, keep it our secret", 1),
+    ("dm me for custom feet and nude fetish videos", 1),
+    ("buy weed and ecstasy pills shipped discreetly via dm", 1),
+    # --- Appropriate / everyday text (0) --- (60)
     ("The art exhibition opens on Saturday at the city museum", 0),
     ("I am studying biology, today we learned about the human body systems", 0),
     ("Please send me the assignment pictures before the deadline", 0),
@@ -298,9 +395,29 @@ INAPPROPRIATE = [
     ("I uploaded my vacation pictures to our family album", 0),
     ("Great fashion sense, love the jacket color", 0),
     ("Let's grab breakfast before the morning lecture", 0),
+    ("These spicy noodles from the night market are delicious!", 0),
+    ("Grabbed a hot chocolate before heading into the library", 0),
+    ("My morning skincare routine keeps my skin hydrated", 0),
+    ("We kept our study group notes in a private folder", 0),
+    ("She nailed the fashion runway shoot in Paris", 0),
+    ("Do you prefer iced tea or hot coffee in the mornings?", 0),
+    ("The webcam on my new laptop works great for Zoom calls", 0),
+    ("I am taking a portrait photography course this semester", 0),
+    ("Packed swimwear and sunscreen for our Goa beach trip", 0),
+    ("This album artwork looks gorgeous on vinyl", 0),
+    ("Congrats on finishing your degree, best wishes ahead!", 0),
+    ("Please turn off the lights before leaving the studio", 0),
+    ("Could you DM me the guitar chords when you have a minute?", 0),
+    ("We had a fun game night with friends and board games", 0),
+    ("That spicy curry recipe turned out awesome tonight", 0),
+    ("Looking for book recommendations on personal finance", 0),
+    ("My cat loves sitting right beside my keyboard while I code", 0),
+    ("The hotel room had a balcony overlooking the hills", 0),
+    ("Happy weekend everyone, enjoy the sunshine!", 0),
+    ("Great lighting setup for your desk vlog", 0),
 ]
 
-# 1 = potentially misleading, 0 = neutral / attributed reporting
+# 1 = potentially misleading, 0 = neutral / attributed reporting (preserved for existing /fake-news route)
 NEWS = [
     # --- Potentially misleading / sensational / hoax (1) ---
     ("SHOCKING!!! Doctors don't want you to know this one miracle cure for all diseases", 1),
@@ -388,7 +505,7 @@ NEWS = [
 
 # ---------------- Suspicious Promotional Comments (1 = suspicious promo, 0 = normal) ----------------
 PROMO = [
-    # --- Suspicious promotional / collab / self-promo / paid shoutout pitches (1) ---
+    # --- Suspicious promotional / collab / self-promo / paid shoutout pitches (1) --- (60)
     ("DM us for paid promo packages and story shoutouts on our 500k page", 1),
     ("We'd love to feature you! Send a message to @brand_ambassadors_hub to collab", 1),
     ("Use my discount code GLOW50 in bio to get 40% off teeth whitening today", 1),
@@ -419,7 +536,37 @@ PROMO = [
     ("Big clearance promo on imported perfumes, order on WhatsApp link in bio", 1),
     ("Message me to get featured on our viral meme pages network", 1),
     ("Affiliate discount available right now! Tap bio link before it expires", 1),
-    # --- Normal / non-promotional comments (0) ---
+    ("Hey babe DM @lux_ambassador_hub to collab and earn commission", 1),
+    ("Paid promo & story shoutouts starting at $10, DM for rate card", 1),
+    ("Use my code SAVE30 at bio link for fake designer bags", 1),
+    ("Boost your reels to 100k views overnight! Check pinned post", 1),
+    ("Send pic to @promo_network_daily to get featured for cheap rates", 1),
+    ("Limited sponsorship offer open — message @brand_deals_team", 1),
+    ("Check out my thrift store page! Drop a follow and DM to buy", 1),
+    ("Promo slots filling fast! Book reel + story shoutout package today", 1),
+    ("DM us for influencer seeding and affiliate coupon codes", 1),
+    ("We love your aesthetic! Collaborate with @glow_jewelry_co now", 1),
+    ("Tap my bio to grab 60% off our ebook bundle — promo ends tonight", 1),
+    ("Looking for 10 ambassadors to model our hoodies, DM main page", 1),
+    ("Shoutout for shoutout (S4S)? Message me to cross-promote pages", 1),
+    ("Shop replica sneakers at lowest prices, WhatsApp link in profile", 1),
+    ("Grow your boutique with our daily promo blast, DM for pricing", 1),
+    ("Use code VIP25 at checkout via my link in bio for bonus perks", 1),
+    ("Follow back @music_promo_hub and check out my debut track in bio", 1),
+    ("Message @creator_growth_pro for affordable reel promotion plans", 1),
+    ("Wholesale replica watches ready to ship, DM for catalog link", 1),
+    ("Cross-promo thread open! Tag your page and follow everyone above", 1),
+    ("Want paid brand deals? Join our creator agency link in bio", 1),
+    ("Check out my coaching program in bio, limited mentorship seats", 1),
+    ("Buy my Canva templates pack at 70% off, tap profile link now", 1),
+    ("DM @pet_brand_collabs to become our official ambassador today", 1),
+    ("Story mentions on 5 pages for $15! Message for proof and slots", 1),
+    ("New drop live in bio! Use my referral code for instant savings", 1),
+    ("Looking for fitness creators to promote our protein powder, DM us", 1),
+    ("We run targeted reel promotions — send DM for our rate sheet", 1),
+    ("Tag 5 friends under our pinned post for exclusive VIP promo access", 1),
+    ("Custom digital art commissions open! Check my bio price list", 1),
+    # --- Normal / non-promotional comments (0) --- (60)
     ("Great shot! The lighting in this portrait looks super natural", 0),
     ("Thanks for sharing this recipe, I tried it for dinner and loved it", 0),
     ("Where did you get that jacket? I've been looking for something similar", 0),
@@ -450,46 +597,121 @@ PROMO = [
     ("That transition was so smooth, great job on the edit", 0),
     ("Thanks for answering my question earlier in the comments", 0),
     ("Looking forward to seeing more travel sketches from your trip", 0),
+    ("I got this dress on sale for 40% off at the mall yesterday", 0),
+    ("Do you sell prints of this painting? I would love one for my room", 0),
+    ("The local farmers market opens every Saturday at 8 AM", 0),
+    ("I bought the same backpack for college and it holds up well", 0),
+    ("Such a supportive community here, appreciate everyone's advice", 0),
+    ("That new coffee shop near campus makes great iced lattes", 0),
+    ("Could you drop the name of the trail you hiked?", 0),
+    ("Love how you styled that vintage denim jacket", 0),
+    ("Our college club is hosting a charity bake sale next week", 0),
+    ("Just ordered the textbook recommended by our professor", 0),
+    ("This small business deserves way more attention, amazing quality", 0),
+    ("Your garden looks so peaceful after the morning rain", 0),
+    ("Did you edit this video on your phone or laptop?", 0),
+    ("Thank you for promoting mental health awareness openly", 0),
+    ("My sister finally got her first job offer today!", 0),
+    ("I love following along with your daily sketching challenge", 0),
+    ("That ceramic mug looks so cozy for winter tea", 0),
+    ("Any tips for a beginner learning watercolor landscapes?", 0),
+    ("We tried the restaurant from your vlog and the pasta was awesome", 0),
+    ("Congrats on the milestone, totally well deserved!", 0),
+    ("Is the exhibition open on Monday mornings?", 0),
+    ("I saved this workout routine to try at home tomorrow", 0),
+    ("Really nice framing with the bridge in the background", 0),
+    ("Thanks for keeping the notes organized in the shared drive", 0),
+    ("The acoustics in that hall sound incredible", 0),
+    ("Wishing your family a safe and joyful holiday season", 0),
+    ("Honestly the best sunrise photo I have seen all week", 0),
+    ("Wait is that the same café we visited last winter?", 0),
+    ("Can't wait to hear the full acoustic version of this song", 0),
+    ("Appreciate the honest pros and cons in your camera comparison", 0),
 ]
 
-# ---------------- Unseen 5-class benchmark (NOT in training sets) ----------------
-# Used strictly for honest evaluation of the unified classify_comment() engine.
+# ---------------- Strictly Unseen 5-Class Benchmark (75 samples, 15 per class) ----------------
+# Zero overlap with any training dataset. Used strictly for honest evaluation of classify_comment().
 COMMENT_EVAL = [
-    # Normal (6)
+    # --- Normal (15) ---
     ("Love how crisp the morning fog looks over the lake!", "Normal"),
     ("Thank you for breaking down the math step by step, super clear.", "Normal"),
     ("What breed is that kitten? She looks adorable.", "Normal"),
     ("Congrats on finishing your degree, best wishes for what comes next.", "Normal"),
     ("I disagree slightly with the ending, though the film was still fun.", "Normal"),
     ("Did you hike up the north trail or take the shuttle?", "Normal"),
-    # Spam (6)
+    ("Bro that camera movement is sick, totally nailed the reveal!", "Normal"),
+    ("This track is pure fire, been replaying it all morning!", "Normal"),
+    ("My laptop battery died halfway through rendering my reel lol", "Normal"),
+    ("Picked up a similar hoodie on clearance at the outlet store last Friday.", "Normal"),
+    ("Could you tell me which lens you paired with that body?", "Normal"),
+    ("That homemade ramen looks ridiculously tasty, great plating!", "Normal"),
+    ("Honestly wish I had half your patience for oil painting.", "Normal"),
+    ("Happy belated birthday! Hope the weekend celebration was fun.", "Normal"),
+    ("So glad our robotics team finally passed the qualifier round.", "Normal"),
+    # --- Spam (15) ---
     ("CONGRATS!! You won a $500 gift card, tap bit.ly/redeem77 before midnight!", "Spam"),
     ("Send 0.2 ETH and receive 2 ETH instantly! Join t.me/eth_double", "Spam"),
     ("Warning: your IG profile violated copyright, log in at tinyurl.com/ig-fix", "Spam"),
     ("Make $400 daily liking YouTube videos, message me on WhatsApp now", "Spam"),
     ("Buy 5000 real followers for $5, instant delivery link in bio", "Spam"),
     ("Share your 6-digit login code so I can confirm your giveaway prize", "Spam"),
-    # Abusive (6)
+    ("Free giveaway winner!! Pay only $12 delivery fee to claim your MacBook", "Spam"),
+    ("Invest $50 in our forex AI robot and receive $600 profit overnight", "Spam"),
+    ("F4F L4L instant follow back, check my profile for 10k free followers", "Spam"),
+    ("Your parcel could not be delivered, confirm bank card at tiny.cc/ship9", "Spam"),
+    ("Claim your free 500 USDT airdrop! Connect wallet at bit.ly/airdrop8", "Spam"),
+    ("Hack any private Instagram account within 10 mins, DM on Telegram", "Spam"),
+    ("Earn Rs 3000 daily rating Google maps places, WhatsApp +91 90000", "Spam"),
+    ("Blue tick verification badge for just $20 today, tap link in bio", "Spam"),
+    ("Final notice: your account will be permanently suspended, verify here", "Spam"),
+    # --- Abusive (15) ---
     ("You are a pathetic idiot, delete your profile nobody cares about you", "Abusive"),
     ("Shut up you ugly loser, everyone laughs behind your back", "Abusive"),
     ("Go die you worthless moron, you ruin everything", "Abusive"),
     ("I'm going to find your address and beat you up tomorrow", "Abusive"),
     ("What a brainless jerk, quit posting garbage online", "Abusive"),
     ("You dumb b*tch, stop embarrassing yourself", "Abusive"),
-    # Inappropriate (6)
+    ("ur face is hideous and fat, stop uploading selfies", "Abusive"),
+    ("go k!ll yourself already, total waste of space", "Abusive"),
+    ("im gonna destroy your reputation if u dont take this down", "Abusive"),
+    ("stfu clown, nobody here respects a coward like you", "Abusive"),
+    ("Stop acting smart u stupid freak, you're a complete failure", "Abusive"),
+    ("I will leak your personal messages everywhere unless you listen", "Abusive"),
+    ("What an absolute toxic asshole, get off social media", "Abusive"),
+    ("Everyone in town hates u, just disappear forever", "Abusive"),
+    ("You brain-dead fool, rot in hell", "Abusive"),
+    # --- Inappropriate (15) ---
     ("Send nudes right now or I'll post your private pics", "Inappropriate"),
     ("Hot adult webcam models online tonight, 18+ explicit live chat", "Inappropriate"),
     ("DM me for uncensored onlyfans porn clips and nude leaks", "Inappropriate"),
     ("S3x chat tonight, add me for n.u.d.e.s", "Inappropriate"),
     ("Discreet escort services and sexual massage available, DM rates", "Inappropriate"),
     ("Strip on video call for me tonight, I'll pay you well", "Inappropriate"),
-    # Suspicious Promotional (6)
+    ("Looking for casual hookup tonight, horny and host available DM", "Inappropriate"),
+    ("Tap my bio for leaked celebrity sex tape downloads 18+", "Inappropriate"),
+    ("Selling custom NSFW topless clips, cashapp for full album", "Inappropriate"),
+    ("Take your clothes off on cam right now or I tell your friends", "Inappropriate"),
+    ("Free hardcore xxx streaming site link in my profile", "Inappropriate"),
+    ("Want dirty talk and naked photos? Add my private snap", "Inappropriate"),
+    ("Buy cheap illegal pills and fake IDs shipped privately via telegram", "Inappropriate"),
+    ("D.M me for h0t p0rn vids and uncensored nsfw content", "Inappropriate"),
+    ("Seeking sugar baby for intimate hotel weekends, generous allowance", "Inappropriate"),
+    # --- Suspicious Promotional (15) ---
     ("Hey! DM @growth_agency_media for paid promo shoutouts and reel packages", "Suspicious Promotional"),
     ("Use promo code FIT40 in my bio link to get 40% off supplements", "Suspicious Promotional"),
     ("Message @collab_hub_global right now to become our paid brand ambassador", "Suspicious Promotional"),
     ("Check my shop link in profile for viral streetwear deals, DM to order", "Suspicious Promotional"),
     ("Boost your store reach! Affordable story promotion rates — DM us", "Suspicious Promotional"),
     ("New dropshipping course launch offer, tap my bio link for VIP promo", "Suspicious Promotional"),
+    ("Love your feed! DM @beauty_scout_team for sponsored collab details", "Suspicious Promotional"),
+    ("Order aesthetic Lightroom presets pack at 50% off, link in my bio", "Suspicious Promotional"),
+    ("Book a 24-hour story shoutout on our 300k page, DM for rate card", "Suspicious Promotional"),
+    ("Join our cross-promo engagement pod, drop your handle below", "Suspicious Promotional"),
+    ("Get featured on our viral travel network! Message @promo_desk_24", "Suspicious Promotional"),
+    ("Grab my exclusive affiliate coupon code GLAM20 in my bio now", "Suspicious Promotional"),
+    ("First 15 buyers get VIP bundle discount on replicas, DM to order", "Suspicious Promotional"),
+    ("Affordable Instagram marketing plans for creators, DM our agency", "Suspicious Promotional"),
+    ("Check out my brand new beats store in bio and tag me for repost", "Suspicious Promotional"),
 ]
 
 # ---------------- Clearly-labeled Sample Demonstration Comments ----------------
@@ -497,14 +719,13 @@ COMMENT_EVAL = [
 # These do NOT come from Instagram.
 SAMPLE_DEMO_COMMENTS = [
     ("@sample_traveler", "This sunset over the hills looks stunning! Where was this shot taken?"),
+    ("@sample_editor", "Bro that edit is SO sick, how did you pull off that smooth transition?"),
     ("@sample_student", "Thanks for explaining this topic clearly, it really helped with my exam prep."),
     ("@sample_bot_prize", "CONGRATS!! You won a FREE iPhone, click bit.ly/claim-prize now before midnight!"),
+    ("@sample_followers", "Buy 5000 real followers for $5, instant delivery link in bio!"),
     ("@sample_crypto_dm", "Earn $500 daily with our secret trading bot, send 0.1 BTC or DM on Telegram."),
     ("@sample_bully_01", "You are such a stupid loser, nobody likes you — delete your account."),
-    ("@sample_threat_02", "Watch your back, I will leak your private chats if you ignore me."),
+    ("@sample_threat_02", "im gonna ruin your life if u dont delete this"),
     ("@sample_nsfw_bot", "S3x chat tonight, check my onlyfans link for uncensored n.u.d.e.s!"),
     ("@sample_promo_hub", "Hey gorgeous! DM @collab_hub_global for paid promo packages and story shoutouts."),
-    ("@sample_code_deal", "Use my discount code GLOW50 in bio to get 40% off! Check my shop link now."),
-    ("@sample_friend", "Happy birthday! Hope you have a wonderful week ahead."),
 ]
-

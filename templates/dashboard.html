@@ -8,9 +8,9 @@
     <p class="page-subtitle">Real-time summary of your scans, risk distribution, active alerts, and saved report cases.</p>
   </div>
   <div class="flex gap-2 flex-wrap">
-    <a href="{{ url_for('image_moderation_view') }}" class="btn btn-secondary btn-sm">Moderate Image</a>
+    <a href="{{ url_for('moderation_demo') }}" class="btn btn-primary btn-sm">Comment Moderation</a>
     <a href="{{ url_for('report') }}" class="btn btn-secondary btn-sm">Report &amp; Block</a>
-    <a href="{{ url_for('fake_account') }}" class="btn btn-primary btn-sm">Run Detection</a>
+    <a href="{{ url_for('spam') }}" class="btn btn-secondary btn-sm">Spam Check</a>
   </div>
 </div>
 
@@ -169,10 +169,10 @@
       <h4>Inappropriate Text</h4>
       <p>Detect explicit content &amp; solicitation wording</p>
     </a>
-    <a class="tool-card" href="{{ url_for('image_moderation_view') }}">
-      <span class="tool-card-icon"><svg class="icon" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg></span>
-      <h4>Image Moderation</h4>
-      <p>In-memory safe image screening &amp; EXIF check</p>
+    <a class="tool-card" href="{{ url_for('moderation_demo') }}">
+      <span class="tool-card-icon"><svg class="icon" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M9 10l2 2 4-4"/></svg></span>
+      <h4>Auto Moderation Demo</h4>
+      <p>Batch classify sample comments &amp; auto-hide harmful ones</p>
     </a>
   </div>
 </section>

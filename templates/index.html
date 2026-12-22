@@ -8,14 +8,14 @@
     <span class="dot"></span>
     Standalone Instagram Safety Demonstration
   </span>
-  <h1>Detect online threats before they spread</h1>
+  <h1>Moderate harmful Instagram comments automatically</h1>
   <p class="lead">
-    SocialGuard AI combines machine learning, explainable risk scoring, and privacy-first image screening to flag fake accounts, misleading claims, spam, abuse, and inappropriate content.
+    SocialGuard AI uses machine learning and explainable risk scoring to detect spam and fake promotional comments, abusive language, and sexually explicit or inappropriate text — automatically hiding harmful comments in a safe demo workflow.
   </p>
   <div class="hero-cta">
     {% if session.user_id %}
-      <a href="{{ url_for('dashboard') }}" class="btn btn-primary btn-lg">Open Safety Dashboard</a>
-      <a href="{{ url_for('fake_account') }}" class="btn btn-secondary btn-lg">Run a Scan</a>
+      <a href="{{ url_for('moderation_demo') }}" class="btn btn-primary btn-lg">Open Moderation Demo</a>
+      <a href="{{ url_for('dashboard') }}" class="btn btn-secondary btn-lg">Open Dashboard</a>
     {% else %}
       <a href="{{ url_for('register') }}" class="btn btn-primary btn-lg">Get Started Free</a>
       <a href="{{ url_for('login') }}" class="btn btn-secondary btn-lg">Sign In to Console</a>
@@ -27,14 +27,14 @@
       <svg class="icon text-safe" viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4.5-3 7.8-7 9-4-1.2-7-4.5-7-9V6l7-3z"/><path d="M9.5 12.2l1.8 1.8 3.6-3.8"/></svg>
       <div>
         <h4 style="font-size:0.9rem;">No Instagram Passwords</h4>
-        <p class="text-muted" style="font-size:0.8rem; margin:0.2rem 0 0;">Standalone app. Never asks for social media logins or scrapes profiles.</p>
+        <p class="text-muted" style="font-size:0.8rem; margin:0.2rem 0 0;">Standalone demo. Never connects to, scrapes, or modifies real Instagram accounts.</p>
       </div>
     </div>
     <div class="trust-item">
-      <svg class="icon text-sky" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+      <svg class="icon text-sky" viewBox="0 0 24 24"><path d="M17.9 17.9A10.9 10.9 0 0 1 12 19c-6.5 0-10-7-10-7a18.5 18.5 0 0 1 5.1-5.9"/><path d="M1 1l22 22"/></svg>
       <div>
-        <h4 style="font-size:0.9rem;">In-Memory Image Checks</h4>
-        <p class="text-muted" style="font-size:0.8rem; margin:0.2rem 0 0;">Uploaded media is analyzed in memory only — never saved to public folders.</p>
+        <h4 style="font-size:0.9rem;">Reversible Auto-Hiding</h4>
+        <p class="text-muted" style="font-size:0.8rem; margin:0.2rem 0 0;">Harmful sample comments are hidden from view and preserved in history for review and restore.</p>
       </div>
     </div>
     <div class="trust-item">
@@ -49,39 +49,39 @@
 
 <section class="mt-4">
   <div class="flex items-center justify-between flex-wrap gap-2 mb-3">
-    <h2>Six Integrated Safety Modules</h2>
-    <span class="text-muted" style="font-size:0.84rem;">Explainable ML + actionable recommendations</span>
+    <h2>Instagram Text Comment Safety Modules</h2>
+    <span class="text-muted" style="font-size:0.84rem;">Explainable ML + reversible demo moderation</span>
   </div>
   <div class="grid grid-3">
     <div class="card">
-      <span class="tool-card-icon mb-2"><svg class="icon" viewBox="0 0 24 24"><circle cx="10" cy="8" r="4"/><path d="M3 20c0-3.5 3.1-6 7-6"/><path d="M17 14l4 4m0-4l-4 4"/></svg></span>
-      <h3>Fake Account Detection</h3>
-      <p class="text-secondary mt-1" style="font-size:0.86rem;">Random Forest analysis of follower ratios, posting bursts, account age, profile completeness, and impersonation cues.</p>
-    </div>
-    <div class="card">
-      <span class="tool-card-icon mb-2"><svg class="icon" viewBox="0 0 24 24"><path d="M4 5h16v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5z"/><path d="M8 9h8M8 13h8M8 17h5"/></svg></span>
-      <h3>Fake News Detection</h3>
-      <p class="text-secondary mt-1" style="font-size:0.86rem;">Flags sensational clickbait, conspiracy phrasing, urgency pressure, and unattributed claims. Indicators only, never factual proof.</p>
+      <span class="tool-card-icon mb-2"><svg class="icon" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M9 10l2 2 4-4"/></svg></span>
+      <h3>Automatic Moderation Demo</h3>
+      <p class="text-secondary mt-1" style="font-size:0.86rem;">Analyze batches of sample comments into 5 categories, keep normal ones visible, and reversibly hide harmful ones.</p>
     </div>
     <div class="card">
       <span class="tool-card-icon mb-2"><svg class="icon" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg></span>
-      <h3>Spam &amp; Scam Detection</h3>
-      <p class="text-secondary mt-1" style="font-size:0.86rem;">Catches phishing links, crypto giveaways, fake follower pitches, and off-platform WhatsApp/Telegram lures including leetspeak.</p>
+      <h3>Spam &amp; Fake Promo Detection</h3>
+      <p class="text-secondary mt-1" style="font-size:0.86rem;">Catches phishing links, crypto giveaways, follower-buying scams, paid shoutout pitches, and leetspeak evasion.</p>
     </div>
     <div class="card">
       <span class="tool-card-icon mb-2"><svg class="icon" viewBox="0 0 24 24"><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg></span>
-      <h3>Abusive Language</h3>
-      <p class="text-secondary mt-1" style="font-size:0.86rem;">Identifies insults, cyberbullying, threats, body-shaming, masked profanity, and severe self-harm encouragement.</p>
+      <h3>Abusive Language Detection</h3>
+      <p class="text-secondary mt-1" style="font-size:0.86rem;">Identifies insults, cyberbullying, shorthand threats, body-shaming, masked profanity, and self-harm cues.</p>
     </div>
     <div class="card">
       <span class="tool-card-icon mb-2"><svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M5.7 5.7l12.6 12.6"/></svg></span>
-      <h3>Inappropriate Content</h3>
-      <p class="text-secondary mt-1" style="font-size:0.86rem;">Screens text for sexually explicit solicitation, adult-service promotion, sextortion cues, and obfuscated terms.</p>
+      <h3>Inappropriate Text Detection</h3>
+      <p class="text-secondary mt-1" style="font-size:0.86rem;">Screens text comments for sexually explicit solicitation, adult-service promo, sextortion cues, and obfuscated terms.</p>
     </div>
     <div class="card">
-      <span class="tool-card-icon mb-2"><svg class="icon" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg></span>
-      <h3>Safe Image Moderation</h3>
-      <p class="text-secondary mt-1" style="font-size:0.86rem;">Validates magic bytes, strips EXIF/GPS alerts, and supports OpenAI / Sightengine moderation APIs with an offline safe fallback.</p>
+      <span class="tool-card-icon mb-2"><svg class="icon" viewBox="0 0 24 24"><circle cx="10" cy="8" r="4"/><path d="M3 20c0-3.5 3.1-6 7-6"/><path d="M17 14l4 4m0-4l-4 4"/></svg></span>
+      <h3>Fake Account Check</h3>
+      <p class="text-secondary mt-1" style="font-size:0.86rem;">Random Forest analysis of publicly entered profile metrics to flag bot-like or impersonation commenter accounts.</p>
+    </div>
+    <div class="card">
+      <span class="tool-card-icon mb-2"><svg class="icon" viewBox="0 0 24 24"><path d="M4 5h16v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5z"/><path d="M8 9h8M8 13h8M8 17h5"/></svg></span>
+      <h3>Misleading Text Check</h3>
+      <p class="text-secondary mt-1" style="font-size:0.86rem;">Flags sensational clickbait, conspiracy phrasing, urgency pressure, and unattributed claims. Indicators only, never proof.</p>
     </div>
   </div>
 </section>

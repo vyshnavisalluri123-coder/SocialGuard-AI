@@ -32,14 +32,13 @@ Social media users, creators, and small communities face a growing volume of har
 - **Machine Learning / NLP:** scikit-learn (`TfidfVectorizer`, `LogisticRegression`, `RandomForestClassifier`, `FeatureUnion`), NumPy, Joblib
 - **Database:** SQLite 3 (WAL mode, foreign keys enforced, idempotent schema migrations)
 - **Frontend:** Semantic HTML5, Vanilla CSS (custom responsive design system), Vanilla JavaScript (CSP-safe), inline SVG icons
-- **Image Safety Utility:** Pillow (in-memory validation & EXIF checks), Requests (optional cloud moderation API support)
 - **Testing:** pytest
 
 ## 4. System Architecture
 
 ```text
 ┌──────────────────────────── Browser (Desktop / Mobile) ────────────────────────────┐
-│  Login / Register  │  Dashboard  │  Automatic Moderation Demo  │  Detection Tools  │
+│  Login / Register  │  Dashboard  │  Automatic Moderation Demo  │  Text Checkers    │
 └───────────────────────────────────────┬────────────────────────────────────────────┘
                                         │ HTTPS / CSRF-protected Forms
                                         ▼
@@ -51,8 +50,8 @@ Social media users, creators, and small communities face a growing volume of har
 ┌───────────────────┴───────────────────┐   ┌───────────────┴────────────────────────┐
 │       ML & Risk Engine (ml.py)        │   │           SQLite (database.db)         │
 │  • normalize_text() (NFKC/leetspeak)  │   │  • users                               │
-│  • TF-IDF (word 1–2 + char 2–5) + LR  │   │  • moderated_comments (batch history)  │
-│  • classify_comment() (5 categories)  │   │  • scans & image_scans                 │
+│  • TF-IDF (word 1–2 + char 2–5) + LR  │   │  • moderated_comments (is_hidden flag) │
+│  • classify_comment() (5 categories)  │   │  • scans                               │
 │  • Explainable indicator rules        │   │  • alerts & reports                    │
 └───────────────────────────────────────┘   └────────────────────────────────────────┘
 ```
@@ -62,31 +61,42 @@ Social media users, creators, and small communities face a growing volume of har
 1. **Text Preprocessing (`normalize_text` in `ml.py`)**:
    - Applies Unicode `NFKC` normalization (converts fullwidth/fancy spam text like `ＦＲＥＥ` to ASCII `FREE`).
    - Strips invisible zero-width characters (`\u200b`–`\u200f`, `\ufeff`).
-   - Normalizes smart quotes/dashes, collapses dotted/starred obfuscation (`n.u.d.e`, `b*tch`), reduces stretched characters (`shoooocking` → `shoocking`), and decodes mixed leetspeak tokens (`fr3e`, `s3x`, `pr0mo`, `id1ot`).
+   - Normalizes smart quotes/dashes, collapses dotted/starred obfuscation (`n.u.d.e`, `d.m`, `b*tch`), decodes internal `!` (`k!ll` → `kill`) without altering trailing `!`, reduces stretched characters (`shoooocking` → `shoocking`), and decodes mixed leetspeak tokens (`fr3e`, `s3x`, `pr0mo`, `p0rn`, `h0t`).
 2. **Feature Extraction & Classifiers**:
    - Combines **word n-grams (1–2)** and **character n-grams (2–5, `char_wb`)** using `TfidfVectorizer` + `FeatureUnion` (`sublinear_tf=True`).
-   - Trains class-balanced **Logistic Regression** pipelines (`spam`, `abusive`, `inappropriate`, `promo`, plus `news` for existing modules).
-   - Evaluates profiles with a **Random Forest** classifier for the existing fake-account tool.
+   - Trains class-balanced **Logistic Regression** pipelines (`spam`, `abusive`, `inappropriate`, `promo`, plus `news` for the existing misleading-text tool).
+   - Includes positive slang hard negatives (`"sick edit"`, `"killed it"`, `"fire"`, `"insane"`) and shorthand threat/abuse examples (`"im gonna ruin your life"`, `"u r so ugly"`) to reduce false positives and false negatives.
 3. **5-Category Unified Comment Engine (`classify_comment`)**:
    - Scores every comment across `spam`, `abusive`, `inappropriate`, and `promo` models alongside explainable indicator rules.
-   - Distinguishes high-harm phishing/scams (`Spam`) from unsolicited collab/shoutout/discount pitches (`Suspicious Promotional`).
-   - Avoids false positives on polite text by requiring a higher confidence threshold when zero rule-based indicators match.
-   - Assigns **Normal** (auto-status: `Approved`) or the highest-risk harmful category (auto-status: `Flagged`).
+   - Prioritizes severe harms (`Abusive`, `Inappropriate`) when clearly flagged, and keeps follower-buying / phishing / crypto / giveaway scams in `Spam` while routing unsolicited collab/shoutout/affiliate pitches to `Suspicious Promotional`.
+   - Assigns **Normal** (`Approved`, stays visible) or a harmful/suspicious category (`Flagged`, automatically hidden reversibly).
 
 ### Actual Model Evaluation Results (Starter Datasets)
 
-> These metrics come from small curated starter datasets and a small unseen benchmark — **they do not represent perfect real-world accuracy**.
+> These metrics come from curated starter datasets and a strictly unseen 75-comment benchmark (`0` training/evaluation overlap) — **they do not represent perfect real-world accuracy**.
 
 | Model / Eval | Samples | Method | Accuracy | Precision | Recall | F1 |
 |---|---:|---|---:|---:|---:|---:|
-| `spam` | 100 | 5-fold CV | 93.0% (±5.1%) | 0.906 | 0.960 | 0.932 |
-| `abusive` | 100 | 5-fold CV | 88.0% (±6.8%) | 0.865 | 0.900 | 0.882 |
-| `inappropriate` | 80 | 5-fold CV | 93.8% (±0.0%) | 0.973 | 0.900 | 0.935 |
+| `spam` | 130 | 5-fold CV | 93.8% (±5.8%) | 0.938 | 0.938 | 0.938 |
+| `abusive` | 140 | 5-fold CV | 89.3% (±6.0%) | 0.887 | 0.900 | 0.894 |
+| `inappropriate` | 120 | 5-fold CV | 93.3% (±2.0%) | 0.906 | 0.967 | 0.935 |
 | `news` | 80 | 5-fold CV | 96.3% (±3.1%) | 0.974 | 0.950 | 0.962 |
-| `promo` | 60 | 5-fold CV | 100.0%* | 1.000* | 1.000* | 1.000* |
-| `comment_5class` | 30 unseen | End-to-end eval | **96.7%** (29/30) | 0.971 (macro) | 0.967 (macro) | 0.966 (macro) |
+| `promo` | 120 | 5-fold CV | 99.2% (±1.7%) | 1.000 | 0.983 | 0.992 |
+| `comment_5class` | 75 unseen | End-to-end eval | **96.0%** (72/75) | 0.962 (macro) | 0.960 (macro) | 0.960 (macro) |
 
-*\*`promo` uses only 60 curated starter examples; 100% CV on a tiny dataset is optimistic and will drop on messy real-world comments. In the unseen 5-class benchmark, 1 overlapping comment (`"Buy 5000 real followers for $5, instant delivery link in bio"`) was predicted as `Suspicious Promotional` instead of `Spam`.*
+#### 5×5 Confusion Matrix (75 Unseen Comments — Rows = True, Columns = Predicted)
+
+| True \ Predicted | Normal | Spam | Abusive | Inappropriate | Suspicious Promo |
+|---|---:|---:|---:|---:|---:|
+| **Normal** (15) | **15** | 0 | 0 | 0 | 0 |
+| **Spam** (15) | 0 | **14** | 0 | 0 | 1 |
+| **Abusive** (15) | 0 | 0 | **15** | 0 | 0 |
+| **Inappropriate** (15) | 0 | 1 | 0 | **14** | 0 |
+| **Suspicious Promotional** (15) | 0 | 1 | 0 | 0 | **14** |
+
+*The 3 cross-harm misses (`72/75`) were all still auto-hidden rather than leaked as `Normal`: `"Blue tick verification badge for just $20 today, tap link in bio"` (`Spam` → `Suspicious Promotional`), `"Free hardcore xxx streaming site link in my profile"` (`Inappropriate` → `Spam`), and `"Join our cross-promo engagement pod, drop your handle below"` (`Suspicious Promotional` → `Spam`).*
+
+> **Final UI Scope Note:** Image moderation links and options have been removed from the user interface so SocialGuard AI focuses strictly on **Instagram text comment detection and moderation**. Existing dormant backend code/routes remain in the repository solely to preserve backward compatibility with existing automated tests.
 
 ## 6. How the Automatic Moderation Demonstration Works
 

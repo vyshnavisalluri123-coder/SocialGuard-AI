@@ -176,7 +176,9 @@
           {% endif %}
           <span class="badge badge-{{ sk }}">{{ c.current_status }}</span>
           <span class="badge badge-neutral tabular">Risk {{ c.risk_score|round(1) }}%</span>
-          <span class="text-muted" style="font-size:0.74rem;">Auto: {{ c.auto_status }} &middot; {{ c.created_at }}</span>
+          <span class="text-muted" style="font-size:0.74rem;">
+            Auto: {{ c.auto_status }} &middot; {{ c.created_at }}{% if c.updated_at and c.updated_at != c.created_at %} &middot; Updated: {{ c.updated_at }}{% endif %}
+          </span>
         </div>
       </div>
 
