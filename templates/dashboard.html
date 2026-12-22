@@ -244,6 +244,71 @@
   </div>
 </section>
 
+{% if mod_stats is defined %}
+<section class="card mt-4" aria-label="Comment moderation summary">
+  <div class="card-header">
+    <div class="card-title">Instagram Comment Moderation Summary (Demo Samples)</div>
+    <a href="{{ url_for('moderation_demo') }}" class="btn btn-primary btn-sm">Open Moderation Demo</a>
+  </div>
+  <div class="grid grid-mod-kpi mb-3">
+    <div class="card-subtle">
+      <div class="text-muted" style="font-size:0.74rem; font-weight:600; text-transform:uppercase;">Total Analyzed</div>
+      <div class="tabular" style="font-size:1.5rem; font-weight:800;">{{ mod_stats.total }}</div>
+    </div>
+    <div class="card-subtle">
+      <div class="text-muted" style="font-size:0.74rem; font-weight:600; text-transform:uppercase;">Normal</div>
+      <div class="tabular text-safe" style="font-size:1.5rem; font-weight:800;">{{ mod_stats.normal }}</div>
+    </div>
+    <div class="card-subtle">
+      <div class="text-muted" style="font-size:0.74rem; font-weight:600; text-transform:uppercase;">Spam</div>
+      <div class="tabular text-medium" style="font-size:1.5rem; font-weight:800;">{{ mod_stats.spam }}</div>
+    </div>
+    <div class="card-subtle">
+      <div class="text-muted" style="font-size:0.74rem; font-weight:600; text-transform:uppercase;">Abusive</div>
+      <div class="tabular text-high" style="font-size:1.5rem; font-weight:800;">{{ mod_stats.abusive }}</div>
+    </div>
+    <div class="card-subtle">
+      <div class="text-muted" style="font-size:0.74rem; font-weight:600; text-transform:uppercase;">Flagged Queue</div>
+      <div class="tabular text-high" style="font-size:1.5rem; font-weight:800;">{{ mod_stats.flagged }}</div>
+    </div>
+  </div>
+  <div class="flex flex-wrap gap-2 mb-3" style="font-size:0.8rem;">
+    <span class="badge badge-safe">Visible: {{ mod_stats.visible }}</span>
+    <span class="badge badge-high">Hidden: {{ mod_stats.hidden }}</span>
+    <span class="badge badge-cat-inappropriate">Inappropriate: {{ mod_stats.inappropriate }}</span>
+    <span class="badge badge-cat-promo">Suspicious Promotional: {{ mod_stats.promo }}</span>
+    <span class="badge badge-safe">Approved: {{ mod_stats.approved }}</span>
+    <span class="badge badge-info">Reviewed: {{ mod_stats.reviewed }}</span>
+    <span class="badge badge-neutral">Restored: {{ mod_stats.restored }}</span>
+  </div>
+
+  {% if recent_moderated %}
+  <div class="table-wrap">
+    <table class="table">
+      <thead>
+        <tr><th>Sample Author</th><th>Comment</th><th>Category</th><th>Visibility</th><th>Status</th></tr>
+      </thead>
+      <tbody>
+        {% for c in recent_moderated %}
+        {% set ck = 'normal' if c.category == 'Normal' else ('spam' if c.category == 'Spam' else ('abusive' if c.category == 'Abusive' else ('inappropriate' if c.category == 'Inappropriate' else 'promo'))) %}
+        {% set sk = 'safe' if c.current_status in ('Approved','Restored') else ('high' if c.current_status == 'Flagged' else 'info') %}
+        <tr>
+          <td style="white-space:nowrap; font-weight:600; color:var(--text);">{{ c.author_label }}</td>
+          <td class="cell-truncate" title="{{ c.comment_text }}">{{ c.comment_text }}</td>
+          <td><span class="badge badge-cat-{{ ck }}">{{ c.category }}</span></td>
+          <td><span class="badge {{ 'badge-high' if c.is_hidden else 'badge-safe' }}">{{ 'Hidden' if c.is_hidden else 'Visible' }}</span></td>
+          <td><span class="badge badge-{{ sk }}">{{ c.current_status }}</span></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="text-muted" style="font-size:0.84rem; margin:0;">No batch demo comments analyzed yet. Open the <a href="{{ url_for('moderation_demo') }}">Automatic Moderation Demo</a> to test sample comments.</p>
+  {% endif %}
+</section>
+{% endif %}
+
 {% if metrics %}
 <section class="card mt-4">
   <div class="card-header">
@@ -255,9 +320,12 @@
     <div class="card-subtle">
       <div class="text-muted" style="font-size:0.75rem; font-weight:600; text-transform:uppercase;">{{ key.replace('_', ' ') }}</div>
       <div class="tabular" style="font-size:1.35rem; font-weight:800; margin-top:0.2rem;">
-        {% if m.cv_accuracy is defined %}{{ (m.cv_accuracy * 100)|round(1) }}%{% elif m.test_accuracy is defined %}{{ (m.test_accuracy * 100)|round(1) }}%{% endif %}
+        {% if m.cv_accuracy is defined %}{{ (m.cv_accuracy * 100)|round(1) }}%{% elif m.test_accuracy is defined %}{{ (m.test_accuracy * 100)|round(1) }}%{% elif m.accuracy is defined %}{{ (m.accuracy * 100)|round(1) }}%{% endif %}
       </div>
-      <div class="text-muted" style="font-size:0.74rem;">{{ m.samples }} samples &middot; {% if m.cv_accuracy is defined %}5-fold CV{% else %}holdout test{% endif %}</div>
+      <div class="text-muted" style="font-size:0.74rem;">
+        {{ m.samples }} samples &middot;
+        {% if m.cv_accuracy is defined %}5-fold CV{% elif m.test_accuracy is defined %}holdout test{% else %}unseen 5-class eval{% endif %}
+      </div>
     </div>
     {% endfor %}
   </div>

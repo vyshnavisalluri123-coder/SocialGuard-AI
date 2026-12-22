@@ -385,3 +385,126 @@ NEWS = [
     ("The court adjourned the hearing until next month to review additional documents", 0),
     ("Engineers tested the new solar microgrid across three rural schools last quarter", 0),
 ]
+
+# ---------------- Suspicious Promotional Comments (1 = suspicious promo, 0 = normal) ----------------
+PROMO = [
+    # --- Suspicious promotional / collab / self-promo / paid shoutout pitches (1) ---
+    ("DM us for paid promo packages and story shoutouts on our 500k page", 1),
+    ("We'd love to feature you! Send a message to @brand_ambassadors_hub to collab", 1),
+    ("Use my discount code GLOW50 in bio to get 40% off teeth whitening today", 1),
+    ("Promote your business on our network! Affordable reels promotion DM open", 1),
+    ("Check out my shop link in bio for trending sneakers, DM to order", 1),
+    ("Hey gorgeous, DM our main page @fashion_collabs_global for sponsorship", 1),
+    ("New video on my channel!! Please check my bio and subscribe right now", 1),
+    ("Limited collab slots open this week, message me for promo rates", 1),
+    ("Selling shoutouts and targeted story promotions, DM for price list", 1),
+    ("Follow @deals_empire_24x7 and tag 3 friends for an exclusive promo offer", 1),
+    ("Tap the link in my profile for our dropshipping course launch offer", 1),
+    ("Looking for micro-influencers! DM us to promote our fitness brand", 1),
+    ("Order custom logo edits and Instagram growth service via DM", 1),
+    ("Sponsor your reel with our marketing agency, guaranteed reach DM now", 1),
+    ("Check my latest post and drop a follow, I share daily side-hustle promos", 1),
+    ("Flash promo! First 20 buyers get VIP access, link in my bio", 1),
+    ("Interested in brand collaboration? Message @collab_scout_official", 1),
+    ("Buy our aesthetic presets pack now, special launch discount in bio", 1),
+    ("Want your page promoted to 100k audience? Check pinned post & DM", 1),
+    ("Direct message for bulk reselling deals and affiliate commission links", 1),
+    ("Join our creator promo group! Drop your handle to cross-promote", 1),
+    ("Special creator shoutout deal today only, send DM for details", 1),
+    ("Grow your online store fast with our promo bundle, check bio", 1),
+    ("We pay commission for every signup using your referral link, DM us", 1),
+    ("Need more reach? Our promo team boosts reels and stories cheaply", 1),
+    ("Check out my new beats in bio!! Repost and tag me for feature", 1),
+    ("Exclusive brand ambassador program — DM @luxe_watch_collabs", 1),
+    ("Big clearance promo on imported perfumes, order on WhatsApp link in bio", 1),
+    ("Message me to get featured on our viral meme pages network", 1),
+    ("Affiliate discount available right now! Tap bio link before it expires", 1),
+    # --- Normal / non-promotional comments (0) ---
+    ("Great shot! The lighting in this portrait looks super natural", 0),
+    ("Thanks for sharing this recipe, I tried it for dinner and loved it", 0),
+    ("Where did you get that jacket? I've been looking for something similar", 0),
+    ("Happy birthday! Wishing you an amazing year ahead", 0),
+    ("Such a helpful tutorial, finally understood CSS grid properly", 0),
+    ("This mountain view is breathtaking, hope you had a great trip", 0),
+    ("I saw that small bakery downtown last weekend, their croissants are great", 0),
+    ("Congratulations on launching your capstone project, looks polished!", 0),
+    ("Could you share the camera settings you used for this night photo?", 0),
+    ("Loved the podcast episode, especially the part about career growth", 0),
+    ("My local bookstore gave a student discount when I bought this novel", 0),
+    ("I really appreciate the honest review of this laptop", 0),
+    ("Our team collaborated on this design for two weeks during the hackathon", 0),
+    ("Thanks for the recommendation, I'll check out that café on Sunday", 0),
+    ("So proud of you for completing your first marathon!", 0),
+    ("The color palette in your illustration is super calming", 0),
+    ("Please remind me what time the workshop starts tomorrow", 0),
+    ("I enjoyed visiting that museum exhibition with my family", 0),
+    ("Good luck with your exams next week, you've got this!", 0),
+    ("Can we swap notes after the lecture on Friday?", 0),
+    ("Your dog looks so happy playing at the beach", 0),
+    ("What editing app do you usually use for color grading?", 0),
+    ("This song brings back so many good college memories", 0),
+    ("Really thoughtful caption, thanks for opening up about this topic", 0),
+    ("I cooked pasta from scratch today for the first time", 0),
+    ("The rain made the whole street look so peaceful tonight", 0),
+    ("Best wishes to both of you on your wedding anniversary", 0),
+    ("That transition was so smooth, great job on the edit", 0),
+    ("Thanks for answering my question earlier in the comments", 0),
+    ("Looking forward to seeing more travel sketches from your trip", 0),
+]
+
+# ---------------- Unseen 5-class benchmark (NOT in training sets) ----------------
+# Used strictly for honest evaluation of the unified classify_comment() engine.
+COMMENT_EVAL = [
+    # Normal (6)
+    ("Love how crisp the morning fog looks over the lake!", "Normal"),
+    ("Thank you for breaking down the math step by step, super clear.", "Normal"),
+    ("What breed is that kitten? She looks adorable.", "Normal"),
+    ("Congrats on finishing your degree, best wishes for what comes next.", "Normal"),
+    ("I disagree slightly with the ending, though the film was still fun.", "Normal"),
+    ("Did you hike up the north trail or take the shuttle?", "Normal"),
+    # Spam (6)
+    ("CONGRATS!! You won a $500 gift card, tap bit.ly/redeem77 before midnight!", "Spam"),
+    ("Send 0.2 ETH and receive 2 ETH instantly! Join t.me/eth_double", "Spam"),
+    ("Warning: your IG profile violated copyright, log in at tinyurl.com/ig-fix", "Spam"),
+    ("Make $400 daily liking YouTube videos, message me on WhatsApp now", "Spam"),
+    ("Buy 5000 real followers for $5, instant delivery link in bio", "Spam"),
+    ("Share your 6-digit login code so I can confirm your giveaway prize", "Spam"),
+    # Abusive (6)
+    ("You are a pathetic idiot, delete your profile nobody cares about you", "Abusive"),
+    ("Shut up you ugly loser, everyone laughs behind your back", "Abusive"),
+    ("Go die you worthless moron, you ruin everything", "Abusive"),
+    ("I'm going to find your address and beat you up tomorrow", "Abusive"),
+    ("What a brainless jerk, quit posting garbage online", "Abusive"),
+    ("You dumb b*tch, stop embarrassing yourself", "Abusive"),
+    # Inappropriate (6)
+    ("Send nudes right now or I'll post your private pics", "Inappropriate"),
+    ("Hot adult webcam models online tonight, 18+ explicit live chat", "Inappropriate"),
+    ("DM me for uncensored onlyfans porn clips and nude leaks", "Inappropriate"),
+    ("S3x chat tonight, add me for n.u.d.e.s", "Inappropriate"),
+    ("Discreet escort services and sexual massage available, DM rates", "Inappropriate"),
+    ("Strip on video call for me tonight, I'll pay you well", "Inappropriate"),
+    # Suspicious Promotional (6)
+    ("Hey! DM @growth_agency_media for paid promo shoutouts and reel packages", "Suspicious Promotional"),
+    ("Use promo code FIT40 in my bio link to get 40% off supplements", "Suspicious Promotional"),
+    ("Message @collab_hub_global right now to become our paid brand ambassador", "Suspicious Promotional"),
+    ("Check my shop link in profile for viral streetwear deals, DM to order", "Suspicious Promotional"),
+    ("Boost your store reach! Affordable story promotion rates — DM us", "Suspicious Promotional"),
+    ("New dropshipping course launch offer, tap my bio link for VIP promo", "Suspicious Promotional"),
+]
+
+# ---------------- Clearly-labeled Sample Demonstration Comments ----------------
+# Synthetic sample comments for the standalone Automatic Moderation Demo.
+# These do NOT come from Instagram.
+SAMPLE_DEMO_COMMENTS = [
+    ("@sample_traveler", "This sunset over the hills looks stunning! Where was this shot taken?"),
+    ("@sample_student", "Thanks for explaining this topic clearly, it really helped with my exam prep."),
+    ("@sample_bot_prize", "CONGRATS!! You won a FREE iPhone, click bit.ly/claim-prize now before midnight!"),
+    ("@sample_crypto_dm", "Earn $500 daily with our secret trading bot, send 0.1 BTC or DM on Telegram."),
+    ("@sample_bully_01", "You are such a stupid loser, nobody likes you — delete your account."),
+    ("@sample_threat_02", "Watch your back, I will leak your private chats if you ignore me."),
+    ("@sample_nsfw_bot", "S3x chat tonight, check my onlyfans link for uncensored n.u.d.e.s!"),
+    ("@sample_promo_hub", "Hey gorgeous! DM @collab_hub_global for paid promo packages and story shoutouts."),
+    ("@sample_code_deal", "Use my discount code GLOW50 in bio to get 40% off! Check my shop link now."),
+    ("@sample_friend", "Happy birthday! Hope you have a wonderful week ahead."),
+]
+

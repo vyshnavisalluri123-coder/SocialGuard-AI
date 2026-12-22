@@ -8,13 +8,15 @@ risk score, explainable detection reasons, and actionable recommendations.
 import json
 import os
 import re
+import unicodedata
 import joblib
 import numpy as np
 from sklearn.pipeline import make_pipeline, make_union
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
 from sklearn.ensemble import RandomForestClassifier
-from sklearn.model_selection import StratifiedKFold, cross_val_score, train_test_split
+from sklearn.metrics import accuracy_score, precision_recall_fscore_support
+from sklearn.model_selection import StratifiedKFold, cross_val_predict, cross_val_score, train_test_split
 import seed_data
 
 BASE = os.path.dirname(os.path.abspath(__file__))
@@ -26,25 +28,43 @@ TEXT_DATASETS = {
     "abusive": seed_data.ABUSIVE,
     "inappropriate": seed_data.INAPPROPRIATE,
     "news": seed_data.NEWS,
+    "promo": seed_data.PROMO,
 }
+
+COMMENT_CATEGORIES = (
+    "Normal",
+    "Spam",
+    "Abusive",
+    "Inappropriate",
+    "Suspicious Promotional",
+)
 
 # ---------------- Text normalization ----------------
 LEET_MAP = str.maketrans({
     "0": "o", "1": "i", "3": "e", "4": "a", "5": "s", "@": "a", "$": "s",
 })
+ZERO_WIDTH_RE = re.compile(r"[\u200b-\u200f\u202a-\u202e\u2060\ufeff]")
+SMART_TRANS = str.maketrans({
+    "\u2018": "'", "\u2019": "'", "\u201c": '"', "\u201d": '"',
+    "\u2013": "-", "\u2014": "-", "\u00a0": " ",
+})
 
 
 def normalize_text(text):
-    """Normalize common evasion tricks (leetspeak, spaced letters, stretched chars)
+    """Normalize Unicode homoglyphs, zero-width chars, smart punctuation,
+    and common evasion tricks (leetspeak, spaced letters, stretched chars)
     while preserving meaning for TF-IDF and pattern checks."""
-    cleaned = text.strip()
-    # Collapse obfuscated dotted/starred tokens like n.u.d.e or b*tch -> nude, btch
+    if not text:
+        return ""
+    cleaned = unicodedata.normalize("NFKC", str(text))
+    cleaned = ZERO_WIDTH_RE.sub("", cleaned).translate(SMART_TRANS).strip()
     low = cleaned.lower()
+    # Collapse obfuscated dotted/starred tokens like n.u.d.e or b*tch -> nude, btch
     low = re.sub(r"(?<=\b[a-z])[._*\-]+(?=[a-z]\b)", "", low)
     low = re.sub(r"([a-z])\*([a-z])", r"\1\2", low)
-    # Collapse 3+ repeated characters (e.g., shoooocking -> shoocking -> shocking-ish)
+    # Collapse 3+ repeated characters (e.g., shoooocking -> shoocking)
     low = re.sub(r"(.)\1{2,}", r"\1\1", low)
-    # Normalize mixed alphanumeric leetspeak tokens like fr3e, s3x, id1ot
+    # Normalize mixed alphanumeric leetspeak tokens like fr3e, s3x, id1ot, pr0mo
     tokens = []
     for tok in low.split():
         if re.search(r"[a-z]", tok) and re.search(r"[0-9@$]", tok) and not tok.startswith("http"):
@@ -220,13 +240,21 @@ def train_all(verbose=True):
         labels = [l for _, l in data]
         pipe = build_text_pipeline()
         scores = cross_val_score(build_text_pipeline(), texts, labels, cv=cv)
+        preds = cross_val_predict(build_text_pipeline(), texts, labels, cv=cv)
+        prec, rec, f1, _ = precision_recall_fscore_support(labels, preds, average="binary", zero_division=0)
         metrics[name] = {
             "samples": len(texts),
             "cv_accuracy": round(float(scores.mean()), 4),
             "cv_std": round(float(scores.std()), 4),
+            "cv_precision": round(float(prec), 4),
+            "cv_recall": round(float(rec), 4),
+            "cv_f1": round(float(f1), 4),
         }
         if verbose:
-            print(f"[{name}] {len(texts)} samples, 5-fold CV accuracy: {scores.mean():.3f} (+/- {scores.std():.3f})")
+            print(
+                f"[{name}] {len(texts)} samples, 5-fold CV acc={scores.mean():.3f} "
+                f"(+/- {scores.std():.3f}), P={prec:.3f} R={rec:.3f} F1={f1:.3f}"
+            )
         pipe.fit(texts, labels)
         joblib.dump(pipe, os.path.join(MODEL_DIR, f"{name}.joblib"))
 
@@ -245,9 +273,43 @@ def train_all(verbose=True):
     rf.fit(X, y)
     joblib.dump(rf, os.path.join(MODEL_DIR, "fake_account.joblib"))
 
+    _cache.clear()
+    # Evaluate unified 5-category comment classifier on unseen COMMENT_EVAL benchmark
+    if hasattr(seed_data, "COMMENT_EVAL") and seed_data.COMMENT_EVAL:
+        y_true = [lbl for _, lbl in seed_data.COMMENT_EVAL]
+        y_pred = [classify_comment(txt)["category"] for txt, _ in seed_data.COMMENT_EVAL]
+        mc_acc = accuracy_score(y_true, y_pred)
+        mp, mr, mf1, _ = precision_recall_fscore_support(
+            y_true, y_pred, labels=list(COMMENT_CATEGORIES), average="macro", zero_division=0
+        )
+        per_p, per_r, per_f1, per_sup = precision_recall_fscore_support(
+            y_true, y_pred, labels=list(COMMENT_CATEGORIES), average=None, zero_division=0
+        )
+        per_class = {
+            cat: {
+                "precision": round(float(per_p[i]), 4),
+                "recall": round(float(per_r[i]), 4),
+                "f1": round(float(per_f1[i]), 4),
+                "support": int(per_sup[i]),
+            }
+            for i, cat in enumerate(COMMENT_CATEGORIES)
+        }
+        metrics["comment_5class"] = {
+            "samples": len(y_true),
+            "accuracy": round(float(mc_acc), 4),
+            "macro_precision": round(float(mp), 4),
+            "macro_recall": round(float(mr), 4),
+            "macro_f1": round(float(mf1), 4),
+            "per_class": per_class,
+        }
+        if verbose:
+            print(
+                f"[comment_5class] {len(y_true)} unseen samples, acc={mc_acc:.3f}, "
+                f"macro P={mp:.3f} R={mr:.3f} F1={mf1:.3f}"
+            )
+
     with open(METRICS_PATH, "w", encoding="utf-8") as fh:
         json.dump(metrics, fh, indent=2)
-    _cache.clear()
     return metrics
 
 
@@ -382,6 +444,25 @@ def inappropriate_indicators(text):
     return flags
 
 
+def promo_indicators(text):
+    """Explainable indicators for suspicious promotional / self-promo / collab comments."""
+    flags = []
+    low = normalize_text(text)
+    patterns = {
+        r"\b(paid promo|promo packages?|promo rates?|promo bundle|story shoutouts?|shoutouts?|promo team|cross-promote|promo group)\b": "Paid promotion or shoutout solicitation",
+        r"\b(collab(oration)?|brand ambassador|sponsorship|sponsor your|micro-influencers?|featured on|feature you)\b": "Unsolicited brand collab or ambassador pitch",
+        r"\b(discount code|promo code|affiliate|referral link|vip access|flash promo|clearance promo)\b": "Promotional code or affiliate marketing pitch",
+        r"\b(link in (my )?bio|bio link|check (my )?bio|pinned post|shop link|order via dm|dm to order|price list)\b": "Directs users to an external bio link or DM order",
+        r"\b(dm (us|me|our)|message @|send a message to @)\b": "Solicits direct messages for promotional outreach",
+        r"\b(boost(s)? reels|growth service|guaranteed reach|100k audience|500k page|viral meme pages|dropshipping course|presets pack)\b": "Growth, course, or marketing-network pitch",
+        r"\b(check out my (shop|new beats|latest post)|subscribe right now|tag \d+ friends|drop a follow)\b": "Self-promotion or engagement-bait wording",
+    }
+    for pat, msg in patterns.items():
+        if re.search(pat, low):
+            flags.append(msg)
+    return flags
+
+
 def account_reasons(username, followers, following, posts, age_days, has_pic, has_bio):
     r = []
     if username_digit_ratio(username) > 0.30:
@@ -490,6 +571,20 @@ RECOMMENDATIONS = {
             "Keep privacy controls active and review unfamiliar message requests carefully.",
         ],
     },
+    "Suspicious Promotional": {
+        "High Risk": [
+            "Do not send money, reply to unsolicited collab DMs, or tap bio links from unknown promo accounts.",
+            "Flag the comment for moderation review and avoid sharing personal contact details.",
+            "If unsolicited promo spam persists on your posts, manually hide the comment or filter keywords in Instagram.",
+        ],
+        "Medium Risk": [
+            "Verify whether the brand or creator account is genuine before responding to any promo or collab pitch.",
+            "Mark as reviewed after checking the commenter's profile context.",
+        ],
+        "Safe": [
+            "No strong unsolicited promotional or affiliate outreach signals were found.",
+        ],
+    },
 }
 
 MODULE_LABELS = {
@@ -497,6 +592,7 @@ MODULE_LABELS = {
     "abusive": ("Abusive Language", "Abusive / Harassment", "Potentially Hostile", "Respectful / Safe"),
     "inappropriate": ("Inappropriate Content", "Explicit / Unsafe Content", "Potentially Inappropriate", "Appropriate"),
     "news": ("Fake News", "Likely Misleading Claim", "Unverified / Caution", "No Strong Misleading Indicators"),
+    "promo": ("Suspicious Promotional", "High-Risk Promo / Collab Pitch", "Possible Self-Promotion", "Not Promotional"),
 }
 
 
@@ -532,6 +628,9 @@ def analyze_text(key, text):
     elif key == "abusive":
         flags = abusive_indicators(text)
         strong_count = len(flags)
+    elif key == "promo":
+        flags = promo_indicators(text)
+        strong_count = len(flags)
     else:
         flags = inappropriate_indicators(text)
         strong_count = len(flags)
@@ -559,6 +658,112 @@ def analyze_text(key, text):
         "reasons": reasons,
         "flags": flags,
         "recommendations": get_recommendations(module_name, risk_level),
+    }
+
+
+def classify_comment(text):
+    """Unified 5-category Instagram comment classifier.
+
+    Reuses the existing TF-IDF + Logistic Regression binary models
+    (`spam`, `abusive`, `inappropriate`, `promo`) plus explainable indicator
+    rules to classify any comment as:
+      - Normal (auto_status='Approved')
+      - Spam (auto_status='Flagged')
+      - Abusive (auto_status='Flagged')
+      - Inappropriate (auto_status='Flagged')
+      - Suspicious Promotional (auto_status='Flagged')
+    """
+    candidates = [
+        ("spam", "Spam", spam_indicators(text), "Spam Comment"),
+        ("abusive", "Abusive", abusive_indicators(text), "Abusive Language"),
+        ("inappropriate", "Inappropriate", inappropriate_indicators(text), "Inappropriate Content"),
+        ("promo", "Suspicious Promotional", promo_indicators(text), "Suspicious Promotional"),
+    ]
+    norm = normalize_text(text)
+    raw_scores = {}
+    scored = []
+    # Small priority tie-breaker favors higher-harm classes over generic promo
+    harm_priority = {"inappropriate": 3, "abusive": 2, "spam": 1, "promo": 0}
+
+    for key, cat_name, flags, rec_module in candidates:
+        prob = float(_load(key).predict_proba([norm])[0][1])
+        raw_scores[key] = round(prob * 100, 1)
+        # Boost slightly with corroborating indicator flags (capped at 1.0)
+        adjusted = min(1.0, prob + min(len(flags), 3) * 0.06)
+        scored.append((adjusted, prob, harm_priority[key], key, cat_name, flags, rec_module))
+
+    scored.sort(key=lambda item: (item[0], item[2], item[1]), reverse=True)
+    best_adj, best_prob, _, best_key, best_cat, best_flags, best_rec_mod = scored[0]
+    by_key = {item[3]: item for item in scored}
+
+    # Prefer truly severe harms (abusive/inappropriate) when close to promo
+    if best_key == "promo":
+        for severe_key in ("inappropriate", "abusive"):
+            sev = by_key[severe_key]
+            if sev[0] >= 0.62 and len(sev[5]) >= 1 and (best_adj - sev[0]) < 0.14:
+                best_adj, best_prob, _, best_key, best_cat, best_flags, best_rec_mod = sev
+                break
+
+    # Distinguish Spam (scams, phishing, crypto, prizes, shortened links) from Suspicious Promotional
+    # (collab/shoutout/ambassador/discount-code/paid-promo pitches) when both score high.
+    if best_key in ("spam", "promo"):
+        sp_item = by_key["spam"]
+        pr_item = by_key["promo"]
+        sp_strong_scam = any(
+            kw in " ".join(sp_item[5]).lower()
+            for kw in ("prize", "giveaway", "crypto", "phishing", "account-threat", "earnings", "shortened link")
+        )
+        if pr_item[0] >= 0.55 and len(pr_item[5]) >= 1 and not sp_strong_scam and (sp_item[0] - pr_item[0]) < 0.18:
+            best_adj, best_prob, _, best_key, best_cat, best_flags, best_rec_mod = pr_item
+        elif sp_strong_scam and sp_item[0] >= 0.55:
+            best_adj, best_prob, _, best_key, best_cat, best_flags, best_rec_mod = sp_item
+
+    # Require a slightly higher probability when zero rule-based red flags match
+    # to avoid false positives on benign comments (e.g. congratulations/casual remarks).
+    if len(best_flags) == 0:
+        is_flagged = best_prob >= 0.60
+    else:
+        is_flagged = best_adj >= 0.44 or (best_prob >= 0.30 and len(best_flags) >= 2)
+    if not is_flagged:
+        max_raw = max(raw_scores.values()) if raw_scores else 0.0
+        conf = max(0.0, 1.0 - (max_raw / 100.0))
+        return {
+            "category": "Normal",
+            "category_key": "normal",
+            "risk_level": "Safe",
+            "risk_key": "safe",
+            "risk_score": round(max_raw, 1),
+            "confidence": round(conf * 100, 1),
+            "confidence_raw": conf,
+            "auto_status": "Approved",
+            "harmful": False,
+            "reasons": ["No spam, abusive, inappropriate, or suspicious promotional patterns detected."],
+            "recommendations": [
+                "No moderation action required — keep approved for the demo feed.",
+                "Automated screening is an estimate; review manually if context feels unusual.",
+            ],
+            "scores": raw_scores,
+        }
+
+    risk_level, risk_key = classify_risk(best_prob, strong_flags=len(best_flags))
+    if risk_level == "Safe":
+        risk_level, risk_key = "Medium Risk", "medium"
+    reasons = best_flags if best_flags else [
+        f"ML text patterns closely matched the {best_cat} category."
+    ]
+    return {
+        "category": best_cat,
+        "category_key": best_key,
+        "risk_level": risk_level,
+        "risk_key": risk_key,
+        "risk_score": round(best_adj * 100, 1),
+        "confidence": round(best_prob * 100, 1),
+        "confidence_raw": best_prob,
+        "auto_status": "Flagged",
+        "harmful": True,
+        "reasons": reasons,
+        "recommendations": get_recommendations(best_rec_mod, risk_level),
+        "scores": raw_scores,
     }
 
 

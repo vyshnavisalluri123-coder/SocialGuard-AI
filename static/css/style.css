@@ -1306,9 +1306,77 @@ details.scan-details summary::-webkit-details-marker { display: none; }
   color: var(--text-secondary);
 }
 
+/* ---------------- Automatic Comment Moderation Demo ---------------- */
+.grid-mod-kpi {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.85rem;
+}
+
+.btn-safe {
+  background: var(--safe-soft);
+  color: #6ee7b7;
+  border-color: var(--safe-border);
+}
+.btn-safe:hover {
+  background: rgba(16, 185, 129, 0.24);
+  color: #d1fae5;
+}
+
+.badge-cat-normal        { background: var(--safe-soft); color: #6ee7b7; border-color: var(--safe-border); }
+.badge-cat-spam          { background: var(--medium-soft); color: #fcd34d; border-color: var(--medium-border); }
+.badge-cat-abusive       { background: var(--high-soft); color: #fca5a5; border-color: var(--high-border); }
+.badge-cat-inappropriate { background: rgba(244, 63, 94, 0.14); color: #fda4af; border-color: rgba(244, 63, 94, 0.38); }
+.badge-cat-promo         { background: var(--info-soft); color: #7dd3fc; border-color: rgba(56, 189, 248, 0.34); }
+
+.mod-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+}
+
+.mod-item {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 1rem 1.05rem;
+}
+
+.mod-item.mod-status-flagged { border-color: var(--high-border); }
+.mod-item.mod-status-approved,
+.mod-item.mod-status-restored { border-color: rgba(16, 185, 129, 0.28); }
+.mod-item.mod-status-reviewed { border-color: rgba(56, 189, 248, 0.3); }
+
+.mod-item-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.5rem;
+}
+
+.mod-comment-text {
+  color: var(--text);
+  font-size: 0.92rem;
+  line-height: 1.5;
+  margin: 0 0 0.55rem;
+  word-break: break-word;
+}
+
+.mod-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  padding-top: 0.55rem;
+  border-top: 1px solid var(--border);
+}
+
 /* ---------------- Responsive Breakpoints ---------------- */
 @media (max-width: 1080px) {
   .grid-kpi { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .grid-mod-kpi { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .grid-dash { grid-template-columns: minmax(0, 1fr); }
   .grid-report { grid-template-columns: minmax(0, 1fr); }
 }
@@ -1358,6 +1426,9 @@ details.scan-details summary::-webkit-details-marker { display: none; }
   }
   .grid-2, .grid-3, .grid-4, .grid-kpi, .result-columns {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .grid-mod-kpi {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .alert-item {
     flex-direction: column;

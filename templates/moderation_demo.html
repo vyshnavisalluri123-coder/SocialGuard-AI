@@ -1,0 +1,241 @@
+{% extends "base.html" %}
+{% block title %}Automatic Comment Moderation Demo — SocialGuard AI{% endblock %}
+{% block page_title %}Comment Moderation Demo{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Automatic Comment Moderation Demo</h1>
+    <p class="page-subtitle">
+      Normal comments stay in the <strong>Visible Comments List</strong>. Spam, Abusive, Inappropriate, and Suspicious Promotional comments are
+      <strong>automatically hidden (reversibly)</strong> and stored in Moderation History for review and restoration.
+    </p>
+  </div>
+  <span class="badge badge-info"><span class="dot"></span>Demo Samples Only &middot; No Live Instagram</span>
+</div>
+
+<!-- KPI Summary Strip -->
+<section class="grid grid-mod-kpi mb-4" aria-label="Moderation statistics">
+  <div class="kpi-card">
+    <div class="kpi-top">Total Analyzed</div>
+    <div class="kpi-value tabular">{{ mod_stats.total }}</div>
+    <div class="kpi-meta">{{ mod_stats.normal }} normal &middot; {{ mod_stats.reviewed }} reviewed</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-top">Visible</div>
+    <div class="kpi-value tabular text-safe">{{ mod_stats.visible }}</div>
+    <div class="kpi-meta">{{ mod_stats.approved }} approved &middot; {{ mod_stats.restored }} restored</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-top">Hidden</div>
+    <div class="kpi-value tabular text-high">{{ mod_stats.hidden }}</div>
+    <div class="kpi-meta">Auto-hidden (reversible)</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-top">Spam / Abusive</div>
+    <div class="kpi-value tabular text-medium">{{ mod_stats.spam + mod_stats.abusive }}</div>
+    <div class="kpi-meta">{{ mod_stats.spam }} spam &middot; {{ mod_stats.abusive }} abusive</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-top">Flagged</div>
+    <div class="kpi-value tabular text-high">{{ mod_stats.flagged }}</div>
+    <div class="kpi-meta">{{ mod_stats.inappropriate }} inapp &middot; {{ mod_stats.promo }} promo</div>
+  </div>
+</section>
+
+<!-- Batch Input Form -->
+<section class="card mb-4">
+  <div class="card-header">
+    <div class="card-title">Run Automatic Batch Moderation</div>
+    <div class="flex gap-2 flex-wrap">
+      <button type="button" class="btn btn-secondary btn-sm" id="loadSampleBatchBtn" data-sample-batch="{{ sample_lines }}">
+        Load 10 Sample Comments
+      </button>
+      <button type="button" class="btn btn-ghost btn-sm" id="clearBatchBtn">Clear</button>
+    </div>
+  </div>
+
+  <form method="post" data-analyze-form>
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+    <div class="form-group mb-2">
+      <label class="form-label" for="batchComments">Sample comments (one per line, optionally <code>@author | comment</code>, max {{ max_batch }})</label>
+      <textarea id="batchComments" name="comments_batch" class="textarea" rows="7" required
+                placeholder="@sample_user | Great photo, love the colors!&#10;@sample_bot | FREE iPhone giveaway, click bit.ly/win99!">{{ raw_input }}</textarea>
+    </div>
+    <div class="flex items-center justify-between flex-wrap gap-2 mb-3">
+      <span class="text-muted mono" style="font-size:0.78rem;"><span id="batchLineCount">0</span> / {{ max_batch }} comment lines</span>
+      <span class="text-muted" style="font-size:0.78rem;">Local demo samples only &mdash; never fetched from or sent to Instagram.</span>
+    </div>
+    <button type="submit" class="btn btn-primary btn-lg">
+      <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg>
+      Analyze &amp; Auto-Moderate Batch
+    </button>
+  </form>
+
+  <div class="safety-note">
+    <svg class="icon icon-sm" viewBox="0 0 24 24" style="margin-top:2px;"><circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16h.01"/></svg>
+    <span>
+      <strong>Reversible Hiding Only:</strong> Harmful/suspicious comments are hidden from the Visible Comments List and preserved in Moderation History.
+      They are <strong>never</strong> permanently deleted automatically, and real Instagram accounts are <strong>never</strong> modified.
+    </span>
+  </div>
+</section>
+
+<!-- Visible Comments Feed (Normal + Restored/Approved) -->
+{% if not (q or cat_filter or status_filter or vis_filter) %}
+<section class="card mb-4" aria-label="Visible comments list">
+  <div class="card-header">
+    <div class="card-title">
+      <svg class="icon icon-sm text-safe" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>
+      Visible Comments List ({{ visible_comments|length }})
+    </div>
+    <span class="badge badge-safe"><span class="dot"></span>Shown to Viewers</span>
+  </div>
+
+  {% if visible_comments %}
+  <div class="mod-list">
+    {% for c in visible_comments %}
+    {% set ck = 'normal' if c.category == 'Normal' else ('spam' if c.category == 'Spam' else ('abusive' if c.category == 'Abusive' else ('inappropriate' if c.category == 'Inappropriate' else 'promo'))) %}
+    <article class="mod-item mod-status-approved">
+      <div class="mod-item-top">
+        <div class="flex items-center gap-2 flex-wrap">
+          <strong style="color:var(--text);">{{ c.author_label }}</strong>
+          <span class="badge badge-cat-{{ ck }}">{{ c.category }}</span>
+          <span class="badge badge-safe">Visible</span>
+          <span class="badge badge-neutral">{{ c.current_status }}</span>
+          <span class="text-muted" style="font-size:0.74rem;">{{ c.created_at }}</span>
+        </div>
+        <form method="post" action="{{ url_for('moderation_action', cid=c.id) }}">
+          <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="action" value="hide">
+          <button type="submit" class="btn btn-danger btn-sm">Hide</button>
+        </form>
+      </div>
+      <p class="mod-comment-text" style="margin-bottom:0;">{{ c.comment_text }}</p>
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <p>No visible comments yet. Submit a batch with normal comments (or restore a hidden comment below) to populate this list.</p>
+  </div>
+  {% endif %}
+</section>
+{% endif %}
+
+<!-- Hidden Comments & Full Moderation History -->
+<section class="card" aria-label="Moderation history and hidden comments">
+  <div class="card-header">
+    <div class="card-title">
+      <svg class="icon icon-sm text-high" viewBox="0 0 24 24"><path d="M17.9 17.9A10.9 10.9 0 0 1 12 19c-6.5 0-10-7-10-7a18.5 18.5 0 0 1 5.1-5.9"/><path d="M9.9 4.2A10.9 10.9 0 0 1 12 5c6.5 0 10 7 10 7a18.5 18.5 0 0 1-2.2 3.2"/><path d="M1 1l22 22"/></svg>
+      Moderation History &amp; Hidden Comments ({{ comments|length }})
+    </div>
+    <span class="badge badge-high"><span class="dot"></span>{{ hidden_comments|length }} Currently Hidden</span>
+  </div>
+
+  <form method="get" class="filter-bar">
+    <input type="search" name="q" class="input search-input" placeholder="Search sample author, comment, or category..." value="{{ q }}">
+    <select name="visibility" class="select" aria-label="Filter by visibility">
+      <option value="" {{ 'selected' if not vis_filter }}>All visibility</option>
+      <option value="hidden" {{ 'selected' if vis_filter == 'hidden' }}>Hidden only</option>
+      <option value="visible" {{ 'selected' if vis_filter == 'visible' }}>Visible only</option>
+    </select>
+    <select name="category" class="select" aria-label="Filter by category">
+      <option value="">All categories</option>
+      {% for cat in categories %}
+      <option value="{{ cat }}" {{ 'selected' if cat_filter == cat }}>{{ cat }}</option>
+      {% endfor %}
+    </select>
+    <select name="status" class="select" aria-label="Filter by moderation status">
+      <option value="">All statuses</option>
+      {% for st in moderation_statuses %}
+      <option value="{{ st }}" {{ 'selected' if status_filter == st }}>{{ st }}</option>
+      {% endfor %}
+    </select>
+    <button type="submit" class="btn btn-secondary btn-sm">Filter</button>
+    {% if q or cat_filter or status_filter or vis_filter %}
+    <a href="{{ url_for('moderation_demo') }}" class="btn btn-ghost btn-sm">Clear</a>
+    {% endif %}
+  </form>
+
+  {% if comments %}
+  <div class="mod-list">
+    {% for c in comments %}
+    {% set ck = 'normal' if c.category == 'Normal' else ('spam' if c.category == 'Spam' else ('abusive' if c.category == 'Abusive' else ('inappropriate' if c.category == 'Inappropriate' else 'promo'))) %}
+    {% set sk = 'safe' if c.current_status in ('Approved','Restored') else ('high' if c.current_status == 'Flagged' else 'info') %}
+    {% set reasons = c.reasons_json|from_json %}
+    {% set recs = c.recommendations_json|from_json %}
+    <article class="mod-item {{ 'mod-status-flagged' if c.is_hidden else 'mod-status-' ~ c.current_status|lower }}">
+      <div class="mod-item-top">
+        <div class="flex items-center gap-2 flex-wrap">
+          <strong style="color:var(--text);">{{ c.author_label }}</strong>
+          <span class="badge badge-cat-{{ ck }}">{{ c.category }}</span>
+          {% if c.is_hidden %}
+          <span class="badge badge-high"><span class="dot"></span>Hidden</span>
+          {% else %}
+          <span class="badge badge-safe"><span class="dot"></span>Visible</span>
+          {% endif %}
+          <span class="badge badge-{{ sk }}">{{ c.current_status }}</span>
+          <span class="badge badge-neutral tabular">Risk {{ c.risk_score|round(1) }}%</span>
+          <span class="text-muted" style="font-size:0.74rem;">Auto: {{ c.auto_status }} &middot; {{ c.created_at }}</span>
+        </div>
+      </div>
+
+      <p class="mod-comment-text">{{ c.comment_text }}</p>
+
+      {% if reasons or recs %}
+      <details class="scan-details mb-2">
+        <summary>View detection reasons &amp; recommendations</summary>
+        <div class="details-body">
+          {% if reasons %}
+          <strong>Reasons:</strong>
+          <ul class="clean-list" style="margin-bottom:0.45rem;">{% for r in reasons %}<li>{{ r }}</li>{% endfor %}</ul>
+          {% endif %}
+          {% if recs %}
+          <strong>Recommendations:</strong>
+          <ul class="clean-list">{% for rec in recs %}<li>{{ rec }}</li>{% endfor %}</ul>
+          {% endif %}
+        </div>
+      </details>
+      {% endif %}
+
+      <div class="mod-actions">
+        {% if c.is_hidden %}
+        <form method="post" action="{{ url_for('moderation_action', cid=c.id) }}">
+          <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="action" value="restore">
+          <button type="submit" class="btn btn-safe btn-sm">Restore to Visible</button>
+        </form>
+        {% endif %}
+        {% if c.current_status != 'Approved' %}
+        <form method="post" action="{{ url_for('moderation_action', cid=c.id) }}">
+          <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="action" value="approve">
+          <button type="submit" class="btn btn-secondary btn-sm">Approve</button>
+        </form>
+        {% endif %}
+        {% if c.current_status != 'Flagged' %}
+        <form method="post" action="{{ url_for('moderation_action', cid=c.id) }}">
+          <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="action" value="flag">
+          <button type="submit" class="btn btn-danger btn-sm">{{ 'Hide & Flag' if not c.is_hidden else 'Flag' }}</button>
+        </form>
+        {% endif %}
+        {% if c.current_status != 'Reviewed' %}
+        <form method="post" action="{{ url_for('moderation_action', cid=c.id) }}">
+          <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="action" value="review">
+          <button type="submit" class="btn btn-secondary btn-sm">Mark Reviewed</button>
+        </form>
+        {% endif %}
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <svg class="icon" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+    <p>No moderated sample comments match this view. Click <strong>Load 10 Sample Comments</strong> above and submit to see automatic comment hiding in action.</p>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

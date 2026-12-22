@@ -47,6 +47,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 import image_moderation
 import ml
+import seed_data
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_DB = os.path.join(BASE, "database.db")
@@ -112,6 +113,22 @@ REPORT_REASONS = (
 REPORT_STATUSES = ("Open", "Under Review", "Reported on Instagram", "Resolved", "Dismissed")
 REPORT_SEVERITIES = ("Low", "Medium", "High")
 ALERT_STATUSES = ("Active", "Acknowledged", "Resolved")
+MODERATION_STATUSES = ("Approved", "Flagged", "Reviewed", "Restored")
+MODERATION_ACTION_MAP = {
+    "approve": "Approved",
+    "flag": "Flagged",
+    "hide": "Flagged",
+    "review": "Reviewed",
+    "restore": "Restored",
+}
+# 0 = visible in feed, 1 = hidden from visible feed, None = keep current visibility
+MODERATION_ACTION_HIDDEN = {
+    "approve": 0,
+    "restore": 0,
+    "flag": 1,
+    "hide": 1,
+    "review": None,
+}
 
 
 # ---------------- Security: CSRF & Headers ----------------
@@ -300,6 +317,25 @@ def init_db(db_path=None):
         created_at TEXT DEFAULT CURRENT_TIMESTAMP,
         FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
     );
+    CREATE TABLE IF NOT EXISTS moderated_comments (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER NOT NULL,
+        author_label TEXT NOT NULL DEFAULT '@sample_user',
+        comment_text TEXT NOT NULL,
+        category TEXT NOT NULL,
+        risk_level TEXT NOT NULL,
+        risk_score REAL NOT NULL,
+        confidence REAL NOT NULL,
+        auto_status TEXT NOT NULL,
+        current_status TEXT NOT NULL,
+        is_hidden INTEGER NOT NULL DEFAULT 0,
+        reasons_json TEXT NOT NULL DEFAULT '[]',
+        recommendations_json TEXT NOT NULL DEFAULT '[]',
+        source_label TEXT NOT NULL DEFAULT 'Demo Sample',
+        created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+        updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    );
     """)
 
     # Idempotent migrations for databases created by the earlier version
@@ -327,12 +363,22 @@ def init_db(db_path=None):
         db.execute("ALTER TABLE reports ADD COLUMN updated_at TEXT")
         db.execute("UPDATE reports SET updated_at = COALESCE(created_at, CURRENT_TIMESTAMP) WHERE updated_at IS NULL")
 
+    mod_cols = _existing_columns(db, "moderated_comments")
+    if "is_hidden" not in mod_cols:
+        db.execute("ALTER TABLE moderated_comments ADD COLUMN is_hidden INTEGER NOT NULL DEFAULT 0")
+        db.execute(
+            "UPDATE moderated_comments SET is_hidden = 1 WHERE current_status IN ('Flagged', 'Reviewed')"
+        )
+
     # Helpful indexes for dashboard/filtering performance
     db.executescript("""
     CREATE INDEX IF NOT EXISTS idx_scans_user_created ON scans(user_id, id DESC);
     CREATE INDEX IF NOT EXISTS idx_scans_user_risk ON scans(user_id, risk_level);
     CREATE INDEX IF NOT EXISTS idx_alerts_user_status ON alerts(user_id, status);
     CREATE INDEX IF NOT EXISTS idx_reports_user_status ON reports(user_id, status);
+    CREATE INDEX IF NOT EXISTS idx_mod_comments_user_status ON moderated_comments(user_id, current_status);
+    CREATE INDEX IF NOT EXISTS idx_mod_comments_user_cat ON moderated_comments(user_id, category);
+    CREATE INDEX IF NOT EXISTS idx_mod_comments_user_hidden ON moderated_comments(user_id, is_hidden);
     """)
     db.commit()
     db.close()
@@ -534,6 +580,28 @@ def logout():
 
 
 # ---------------- Dashboard & History ----------------
+def _get_moderation_stats(db, uid):
+    """Aggregate 5-category comment moderation counts for a user."""
+    row = db.execute(
+        """SELECT
+               COUNT(*) AS total,
+               SUM(CASE WHEN category='Normal' THEN 1 ELSE 0 END) AS normal,
+               SUM(CASE WHEN category='Spam' THEN 1 ELSE 0 END) AS spam,
+               SUM(CASE WHEN category='Abusive' THEN 1 ELSE 0 END) AS abusive,
+               SUM(CASE WHEN category='Inappropriate' THEN 1 ELSE 0 END) AS inappropriate,
+               SUM(CASE WHEN category='Suspicious Promotional' THEN 1 ELSE 0 END) AS promo,
+               SUM(CASE WHEN current_status='Flagged' THEN 1 ELSE 0 END) AS flagged,
+               SUM(CASE WHEN current_status='Approved' THEN 1 ELSE 0 END) AS approved,
+               SUM(CASE WHEN current_status='Reviewed' THEN 1 ELSE 0 END) AS reviewed,
+               SUM(CASE WHEN current_status='Restored' THEN 1 ELSE 0 END) AS restored,
+               SUM(CASE WHEN is_hidden=0 THEN 1 ELSE 0 END) AS visible,
+               SUM(CASE WHEN is_hidden=1 THEN 1 ELSE 0 END) AS hidden
+           FROM moderated_comments WHERE user_id=?""",
+        (uid,),
+    ).fetchone()
+    return {k: (row[k] or 0) for k in row.keys()}
+
+
 @app.route("/dashboard")
 @login_required
 def dashboard():
@@ -570,6 +638,10 @@ def dashboard():
     recent = db.execute(
         "SELECT * FROM scans WHERE user_id=? ORDER BY id DESC LIMIT 10", (uid,)
     ).fetchall()
+    mod_stats = _get_moderation_stats(db, uid)
+    recent_moderated = db.execute(
+        "SELECT * FROM moderated_comments WHERE user_id=? ORDER BY id DESC LIMIT 8", (uid,)
+    ).fetchall()
     metrics = ml.load_metrics()
 
     # Calculate percentages safely for visual charts
@@ -594,6 +666,8 @@ def dashboard():
         active_alerts=active_alerts,
         per_module=per_module,
         recent=recent,
+        mod_stats=mod_stats,
+        recent_moderated=recent_moderated,
         pct_high=pct_high,
         pct_med=pct_med,
         pct_safe=pct_safe,
@@ -777,6 +851,204 @@ def image_moderation_view():
         recent_images=recent_images,
         provider=image_moderation.get_active_provider(),
     )
+
+
+# ---------------- Module: Automatic Comment Moderation Demo ----------------
+MAX_BATCH_COMMENTS = 25
+
+
+def _parse_batch_comments(raw_text):
+    """Parse multi-line demo comments supporting optional `@author | comment` syntax."""
+    items = []
+    skipped = 0
+    for idx, raw_line in enumerate(raw_text.splitlines(), start=1):
+        line = raw_line.strip()
+        if not line:
+            continue
+        if "|" in line:
+            left, right = line.split("|", 1)
+            author = left.strip().lstrip("@")
+            author = re.sub(r"[^A-Za-z0-9._-]", "", author)[:30]
+            author_label = f"@{author}" if author else f"@sample_{idx:02d}"
+            comment_text = right.strip()
+        else:
+            author_label = f"@sample_{idx:02d}"
+            comment_text = line
+        if len(comment_text) < 3:
+            skipped += 1
+            continue
+        items.append((author_label, comment_text[:1000]))
+        if len(items) >= MAX_BATCH_COMMENTS:
+            break
+    return items, skipped
+
+
+@app.route("/moderation-demo", methods=["GET", "POST"])
+@login_required
+def moderation_demo():
+    db = get_db()
+    uid = session["user_id"]
+    batch_results = []
+    raw_input = ""
+
+    if request.method == "POST":
+        raw_input = request.form.get("comments_batch", "")
+        parsed, skipped = _parse_batch_comments(raw_input)
+        if not parsed:
+            flash("Please enter at least one valid comment (minimum 3 characters per line).", "danger")
+        else:
+            approved_n = 0
+            flagged_n = 0
+            for author_label, comment_text in parsed:
+                res = ml.classify_comment(comment_text)
+                auto_status = res["auto_status"]
+                is_hidden = 0 if auto_status == "Approved" else 1
+                if auto_status == "Approved":
+                    approved_n += 1
+                else:
+                    flagged_n += 1
+                cur = db.execute(
+                    """INSERT INTO moderated_comments
+                       (user_id, author_label, comment_text, category, risk_level, risk_score, confidence,
+                        auto_status, current_status, is_hidden, reasons_json, recommendations_json, source_label)
+                       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                    (
+                        uid,
+                        author_label,
+                        comment_text,
+                        res["category"],
+                        res["risk_level"],
+                        float(res["risk_score"]),
+                        float(res["confidence"]),
+                        auto_status,
+                        auto_status,
+                        is_hidden,
+                        json.dumps(res["reasons"]),
+                        json.dumps(res["recommendations"]),
+                        "Demo Sample (Manual Batch)",
+                    ),
+                )
+                batch_results.append({
+                    "id": cur.lastrowid,
+                    "author_label": author_label,
+                    "comment_text": comment_text,
+                    "is_hidden": is_hidden,
+                    **res,
+                })
+            db.commit()
+            msg = (
+                f"Analyzed {len(parsed)} sample comment(s): {approved_n} auto-approved, "
+                f"{flagged_n} flagged for review. {approved_n} visible, {flagged_n} automatically hidden."
+            )
+            if skipped:
+                msg += f" ({skipped} short line(s) skipped.)"
+            flash(msg, "success")
+
+    cat_filter = request.args.get("category", "").strip()
+    status_filter = request.args.get("status", "").strip()
+    vis_filter = request.args.get("visibility", "").strip().lower()
+    q = request.args.get("q", "").strip()
+
+    sql = "SELECT * FROM moderated_comments WHERE user_id=?"
+    params = [uid]
+    if cat_filter in ml.COMMENT_CATEGORIES:
+        sql += " AND category=?"
+        params.append(cat_filter)
+    if status_filter in MODERATION_STATUSES:
+        sql += " AND current_status=?"
+        params.append(status_filter)
+    if vis_filter == "hidden":
+        sql += " AND is_hidden=1"
+    elif vis_filter == "visible":
+        sql += " AND is_hidden=0"
+    if q:
+        sql += " AND (comment_text LIKE ? OR author_label LIKE ? OR category LIKE ?)"
+        like = f"%{q}%"
+        params.extend([like, like, like])
+    sql += " ORDER BY id DESC LIMIT 100"
+
+    rows = db.execute(sql, params).fetchall()
+    visible_comments = db.execute(
+        "SELECT * FROM moderated_comments WHERE user_id=? AND is_hidden=0 ORDER BY id DESC LIMIT 100",
+        (uid,),
+    ).fetchall()
+    hidden_comments = db.execute(
+        "SELECT * FROM moderated_comments WHERE user_id=? AND is_hidden=1 ORDER BY id DESC LIMIT 100",
+        (uid,),
+    ).fetchall()
+    mod_stats = _get_moderation_stats(db, uid)
+    sample_lines = "\n".join(f"{author} | {text}" for author, text in seed_data.SAMPLE_DEMO_COMMENTS)
+
+    return render_template(
+        "moderation_demo.html",
+        comments=rows,
+        visible_comments=visible_comments,
+        hidden_comments=hidden_comments,
+        mod_stats=mod_stats,
+        batch_results=batch_results,
+        raw_input=raw_input,
+        sample_lines=sample_lines,
+        categories=ml.COMMENT_CATEGORIES,
+        moderation_statuses=MODERATION_STATUSES,
+        cat_filter=cat_filter,
+        status_filter=status_filter,
+        vis_filter=vis_filter,
+        q=q,
+        max_batch=MAX_BATCH_COMMENTS,
+    )
+
+
+@app.route("/moderation/<int:cid>/action", methods=["POST"])
+@login_required
+def moderation_action(cid):
+    action = request.form.get("action", "").strip().lower()
+    if action not in MODERATION_ACTION_MAP:
+        flash("Invalid moderation action.", "danger")
+        return redirect(url_for("moderation_demo"))
+    new_status = MODERATION_ACTION_MAP[action]
+    new_hidden = MODERATION_ACTION_HIDDEN[action]
+    db = get_db()
+    if new_hidden is None:
+        # 'review' keeps current visibility state (hidden stays hidden until restored/approved)
+        cur = db.execute(
+            "UPDATE moderated_comments SET current_status=?, updated_at=CURRENT_TIMESTAMP WHERE id=? AND user_id=?",
+            (new_status, cid, session["user_id"]),
+        )
+        vis_note = "visibility unchanged"
+    else:
+        cur = db.execute(
+            "UPDATE moderated_comments SET current_status=?, is_hidden=?, updated_at=CURRENT_TIMESTAMP WHERE id=? AND user_id=?",
+            (new_status, new_hidden, cid, session["user_id"]),
+        )
+        vis_note = "hidden from visible list" if new_hidden == 1 else "now visible in comments list"
+    db.commit()
+    if cur.rowcount:
+        flash(
+            f"Sample comment updated to '{new_status}' ({vis_note} — demo action, Instagram was not modified).",
+            "success",
+        )
+    else:
+        flash("Moderated comment not found.", "warning")
+    next_url = request.form.get("next", "")
+    if _is_safe_next_url(next_url):
+        return redirect(next_url)
+    return redirect(url_for("moderation_demo"))
+
+
+@app.route("/moderation/<int:cid>/delete", methods=["POST"])
+@login_required
+def delete_moderated_comment(cid):
+    db = get_db()
+    cur = db.execute(
+        "DELETE FROM moderated_comments WHERE id=? AND user_id=?",
+        (cid, session["user_id"]),
+    )
+    db.commit()
+    if cur.rowcount:
+        flash("Moderation history entry deleted.", "info")
+    else:
+        flash("Moderated comment not found.", "warning")
+    return redirect(url_for("moderation_demo"))
 
 
 # ---------------- Safety Alerts ----------------

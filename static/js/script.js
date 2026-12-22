@@ -200,4 +200,35 @@ document.addEventListener("DOMContentLoaded", function () {
       el.style.width = Math.max(0, Math.min(100, pct)) + "%";
     }
   });
+
+  // 12. Batch comment moderation demo loader & live line counter
+  var batchBox = document.getElementById("batchComments");
+  var batchCount = document.getElementById("batchLineCount");
+  var loadSampleBtn = document.getElementById("loadSampleBatchBtn");
+  var clearBatchBtn = document.getElementById("clearBatchBtn");
+  function updateBatchCount() {
+    if (!batchBox || !batchCount) return;
+    var lines = (batchBox.value || "").split(/\r?\n/).filter(function (l) {
+      return l.trim().length >= 3;
+    });
+    batchCount.textContent = lines.length;
+  }
+  if (batchBox) {
+    batchBox.addEventListener("input", updateBatchCount);
+    updateBatchCount();
+  }
+  if (loadSampleBtn && batchBox) {
+    loadSampleBtn.addEventListener("click", function () {
+      batchBox.value = loadSampleBtn.getAttribute("data-sample-batch") || "";
+      updateBatchCount();
+      batchBox.focus();
+    });
+  }
+  if (clearBatchBtn && batchBox) {
+    clearBatchBtn.addEventListener("click", function () {
+      batchBox.value = "";
+      updateBatchCount();
+      batchBox.focus();
+    });
+  }
 });

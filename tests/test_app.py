@@ -619,3 +619,244 @@ def test_ml_recovers_from_corrupted_model_pickle(tmp_path, monkeypatch):
     # Restore cache pointing back to real models
     ml._cache.clear()
 
+
+def test_normalize_text_unicode_and_obfuscation():
+    assert "free" in ml.normalize_text("\uff26\uff32\uff25\uff25")  # fullwidth homoglyph
+    assert "spam" in ml.normalize_text("s\u200bp\u200ba\u200bm")    # zero-width chars
+    assert "free" in ml.normalize_text("fr3e")
+    assert "nude" in ml.normalize_text("n.u.d.e")
+    assert "shocking" in ml.normalize_text("shocking")
+    assert ml.normalize_text("don\u2019t") == "don't"
+
+
+def test_five_category_comment_classification():
+    cases = [
+        ("This sunset looks amazing! Where did you take this photo?", "Normal", "Approved"),
+        ("CONGRATS!! You won a FREE iPhone, click bit.ly/claim99 now!", "Spam", "Flagged"),
+        ("You are a stupid loser, delete your account nobody likes you.", "Abusive", "Flagged"),
+        ("S3x chat tonight, check my onlyfans for uncensored n.u.d.e.s!", "Inappropriate", "Flagged"),
+        ("Hey gorgeous! DM @collab_hub_global for paid promo packages and story shoutouts.", "Suspicious Promotional", "Flagged"),
+    ]
+    for text, expected_cat, expected_auto in cases:
+        res = ml.classify_comment(text)
+        assert res["category"] == expected_cat, f"Expected {expected_cat} for {text!r}, got {res}"
+        assert res["auto_status"] == expected_auto
+        assert res["reasons"]
+        assert res["recommendations"]
+        assert set(res["scores"].keys()) == {"spam", "abusive", "inappropriate", "promo"}
+
+
+def test_moderation_demo_batch_history_filters_and_dashboard(client):
+    # Unauthenticated access redirects to login
+    unauth = client.get("/moderation-demo", follow_redirects=False)
+    assert unauth.status_code == 302
+    assert "/login" in unauth.headers["Location"]
+
+    token = _register_and_login(client)
+
+    # Empty / short-only batch rejected cleanly
+    bad = client.post("/moderation-demo", data={"_csrf_token": token, "comments_batch": "a\nhi\n  "})
+    assert b"at least one valid comment" in bad.data
+
+    # Submit a realistic multi-comment sample batch covering all 5 categories + plain line
+    batch = "\n".join([
+        "@sample_fan | Loved this photo, thanks for sharing the location!",
+        "@sample_scam | Earn $500 daily with crypto bot, click bit.ly/earn99!",
+        "@sample_troll | Shut up you pathetic idiot and go away!",
+        "@sample_nsfw | Send nudes right now, live adult webcam link in bio",
+        "@sample_promo | DM @brand_promo_hub for paid shoutout packages today",
+        "Great composition and warm lighting!",  # plain line without @author |
+        "ok",  # short line skipped
+    ])
+    res = client.post("/moderation-demo", data={"_csrf_token": token, "comments_batch": batch})
+    assert res.status_code == 200
+    assert b"Analyzed 6 sample comment(s): 2 auto-approved, 4 flagged for review." in res.data
+    assert b"1 short line(s) skipped" in res.data
+    assert b"@sample_06" in res.data
+
+    # Filter moderation history by category, status, and search query
+    f_cat = client.get("/moderation-demo?category=Suspicious+Promotional")
+    assert f_cat.status_code == 200
+    assert b"@sample_promo" in f_cat.data
+    assert b"@sample_troll" not in f_cat.data
+
+    f_status = client.get("/moderation-demo?status=Flagged")
+    assert f_status.status_code == 200
+    assert b"@sample_scam" in f_status.data
+    assert b"@sample_fan" not in f_status.data
+
+    f_q = client.get("/moderation-demo?q=composition")
+    assert f_q.status_code == 200
+    assert b"Great composition" in f_q.data
+
+    # Dashboard shows updated Comment Moderation Summary stats
+    dash = client.get("/dashboard")
+    assert dash.status_code == 200
+    assert b"Instagram Comment Moderation Summary" in dash.data
+    assert b"Suspicious Promotional: 1" in dash.data
+    assert b"Inappropriate: 1" in dash.data
+    assert b"@sample_promo" in dash.data
+
+
+def test_moderation_safe_actions_and_user_isolation(client):
+    token_a = _register_and_login(client, name="Mod A", email="moda@example.com")
+    client.post(
+        "/moderation-demo",
+        data={
+            "_csrf_token": token_a,
+            "comments_batch": "@sample_scam | Win a FREE iPhone, click bit.ly/win-now!",
+        },
+    )
+    conn = sqlite3.connect(sg_app.app.config["DATABASE"])
+    cid = conn.execute("SELECT id FROM moderated_comments ORDER BY id DESC LIMIT 1").fetchone()[0]
+    conn.close()
+
+    # Invalid action rejected
+    r_bad = client.post(f"/moderation/{cid}/action", data={"_csrf_token": token_a, "action": "nuke"}, follow_redirects=True)
+    assert b"Invalid moderation action" in r_bad.data
+
+    # Test all 4 safe demo actions: review -> restore -> approve -> flag
+    for act, expected in (
+        ("review", b"Reviewed"),
+        ("restore", b"Restored"),
+        ("approve", b"Approved"),
+        ("flag", b"Flagged"),
+    ):
+        r = client.post(f"/moderation/{cid}/action", data={"_csrf_token": token_a, "action": act}, follow_redirects=True)
+        assert r.status_code == 200
+        assert expected in r.data
+        assert b"Instagram was not modified" in r.data
+
+    # Cross-user isolation: User B cannot modify or delete User A's moderated comment
+    client.post("/logout", data={"_csrf_token": token_a})
+    token_b = _register_and_login(client, name="Mod B", email="modb@example.com")
+    r_b = client.post(f"/moderation/{cid}/action", data={"_csrf_token": token_b, "action": "approve"}, follow_redirects=True)
+    assert b"not found" in r_b.data
+    r_d = client.post(f"/moderation/{cid}/delete", data={"_csrf_token": token_b}, follow_redirects=True)
+    assert b"not found" in r_d.data
+
+    # Owner CAN delete their own demo history entry
+    client.post("/logout", data={"_csrf_token": token_b})
+    ltok = _extract_csrf(client.get("/login").data)
+    login_a = client.post("/login", data={"_csrf_token": ltok, "email": "moda@example.com", "password": "Password123"}, follow_redirects=True)
+    tok_a2 = _extract_csrf(login_a.data)
+    r_del = client.post(f"/moderation/{cid}/delete", data={"_csrf_token": tok_a2}, follow_redirects=True)
+    assert b"Moderation history entry deleted" in r_del.data
+
+
+def test_automatic_comment_hiding_and_restore(client):
+    token = _register_and_login(client, name="Hide QA", email="hideqa@example.com")
+    batch = "\n".join([
+        "@vis_friend | Love this photo, the colors are amazing!",
+        "@hid_spam | CONGRATS!! You won a FREE iPhone, click bit.ly/claim99!",
+        "@hid_abuse | You are a stupid loser, delete your account.",
+        "@hid_nsfw | S3x chat tonight, check my onlyfans for n.u.d.e.s!",
+        "@hid_promo | Hey! DM @promo_hub_global for paid shoutout packages.",
+    ])
+    res = client.post("/moderation-demo", data={"_csrf_token": token, "comments_batch": batch})
+    assert res.status_code == 200
+    assert b"1 visible, 4 automatically hidden" in res.data
+
+    # Extract visible vs hidden sections from HTML
+    html = res.data.decode("utf-8")
+    vis_section = html.split('aria-label="Visible comments list"')[1].split('aria-label="Moderation history and hidden comments"')[0]
+    hist_section = html.split('aria-label="Moderation history and hidden comments"')[1]
+
+    # Normal comment is visible; all 4 harmful/promo categories are NOT in visible list
+    assert "@vis_friend" in vis_section
+    for hidden_author in ("@hid_spam", "@hid_abuse", "@hid_nsfw", "@hid_promo"):
+        assert hidden_author not in vis_section
+        # Every hidden comment is preserved in moderation history (NOT deleted)
+        assert hidden_author in hist_section
+
+    # Visibility filter works
+    only_hidden = client.get("/moderation-demo?visibility=hidden").data.decode("utf-8")
+    hist_only_hidden = only_hidden.split('aria-label="Moderation history and hidden comments"')[1]
+    assert "@hid_spam" in hist_only_hidden
+    assert "@vis_friend" not in hist_only_hidden
+
+    only_visible = client.get("/moderation-demo?visibility=visible").data.decode("utf-8")
+    hist_only_visible = only_visible.split('aria-label="Moderation history and hidden comments"')[1]
+    assert "@vis_friend" in hist_only_visible
+    assert "@hid_spam" not in hist_only_visible
+
+    # Grab DB IDs
+    conn = sqlite3.connect(sg_app.app.config["DATABASE"])
+    promo_id, promo_hidden = conn.execute(
+        "SELECT id, is_hidden FROM moderated_comments WHERE author_label='@hid_promo'"
+    ).fetchone()
+    friend_id, friend_hidden = conn.execute(
+        "SELECT id, is_hidden FROM moderated_comments WHERE author_label='@vis_friend'"
+    ).fetchone()
+    conn.close()
+    assert promo_hidden == 1
+    assert friend_hidden == 0
+
+    # Mark Reviewed keeps hidden comment safely hidden
+    r_rev = client.post(f"/moderation/{promo_id}/action", data={"_csrf_token": token, "action": "review"}, follow_redirects=True)
+    assert r_rev.status_code == 200
+    conn = sqlite3.connect(sg_app.app.config["DATABASE"])
+    st, hid = conn.execute("SELECT current_status, is_hidden FROM moderated_comments WHERE id=?", (promo_id,)).fetchone()
+    conn.close()
+    assert st == "Reviewed" and hid == 1
+
+    # Restore moves the comment back into the Visible Comments List
+    r_res = client.post(f"/moderation/{promo_id}/action", data={"_csrf_token": token, "action": "restore"}, follow_redirects=True)
+    vis_after_restore = r_res.data.decode("utf-8").split('aria-label="Visible comments list"')[1].split('aria-label="Moderation history and hidden comments"')[0]
+    assert "@hid_promo" in vis_after_restore
+
+    # Reversible manual Hide moves a visible comment to hidden WITHOUT deleting it
+    r_hide = client.post(f"/moderation/{friend_id}/action", data={"_csrf_token": token, "action": "hide"}, follow_redirects=True)
+    html_after_hide = r_hide.data.decode("utf-8")
+    vis_after_hide = html_after_hide.split('aria-label="Visible comments list"')[1].split('aria-label="Moderation history and hidden comments"')[0]
+    hist_after_hide = html_after_hide.split('aria-label="Moderation history and hidden comments"')[1]
+    assert "@vis_friend" not in vis_after_hide
+    assert "@vis_friend" in hist_after_hide
+
+    # All 5 original comments are still stored in SQLite (zero permanent deletions)
+    conn = sqlite3.connect(sg_app.app.config["DATABASE"])
+    total_rows = conn.execute("SELECT COUNT(*) FROM moderated_comments").fetchone()[0]
+    conn.close()
+    assert total_rows == 5
+
+
+def test_moderated_comments_is_hidden_migration(tmp_path):
+    """Ensure older moderated_comments tables without is_hidden migrate cleanly."""
+    old_db = str(tmp_path / "old_mod.db")
+    conn = sqlite3.connect(old_db)
+    conn.executescript("""
+    CREATE TABLE users (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, email TEXT UNIQUE, password_hash TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP);
+    CREATE TABLE moderated_comments (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER NOT NULL,
+        author_label TEXT NOT NULL,
+        comment_text TEXT NOT NULL,
+        category TEXT NOT NULL,
+        risk_level TEXT NOT NULL,
+        risk_score REAL NOT NULL,
+        confidence REAL NOT NULL,
+        auto_status TEXT NOT NULL,
+        current_status TEXT NOT NULL,
+        reasons_json TEXT NOT NULL DEFAULT '[]',
+        recommendations_json TEXT NOT NULL DEFAULT '[]',
+        source_label TEXT NOT NULL DEFAULT 'Demo Sample',
+        created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+        updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+    );
+    INSERT INTO users (name, email, password_hash) VALUES ('U', 'u@example.com', 'h');
+    INSERT INTO moderated_comments (user_id, author_label, comment_text, category, risk_level, risk_score, confidence, auto_status, current_status)
+      VALUES (1, '@ok', 'Nice photo', 'Normal', 'Safe', 5.0, 95.0, 'Approved', 'Approved');
+    INSERT INTO moderated_comments (user_id, author_label, comment_text, category, risk_level, risk_score, confidence, auto_status, current_status)
+      VALUES (1, '@bad', 'Free win link', 'Spam', 'High Risk', 90.0, 90.0, 'Flagged', 'Flagged');
+    """)
+    conn.commit()
+    conn.close()
+
+    sg_app.init_db(old_db)
+    conn = sqlite3.connect(old_db)
+    rows = conn.execute("SELECT author_label, is_hidden FROM moderated_comments ORDER BY id").fetchall()
+    conn.close()
+    assert rows == [("@ok", 0), ("@bad", 1)]
+
+
+

@@ -2,26 +2,85 @@
   "spam": {
     "samples": 100,
     "cv_accuracy": 0.93,
-    "cv_std": 0.051
+    "cv_std": 0.051,
+    "cv_precision": 0.9057,
+    "cv_recall": 0.96,
+    "cv_f1": 0.932
   },
   "abusive": {
     "samples": 100,
     "cv_accuracy": 0.88,
-    "cv_std": 0.0678
+    "cv_std": 0.0678,
+    "cv_precision": 0.8654,
+    "cv_recall": 0.9,
+    "cv_f1": 0.8824
   },
   "inappropriate": {
     "samples": 80,
     "cv_accuracy": 0.9375,
-    "cv_std": 0.0
+    "cv_std": 0.0,
+    "cv_precision": 0.973,
+    "cv_recall": 0.9,
+    "cv_f1": 0.9351
   },
   "news": {
     "samples": 80,
     "cv_accuracy": 0.9625,
-    "cv_std": 0.0306
+    "cv_std": 0.0306,
+    "cv_precision": 0.9744,
+    "cv_recall": 0.95,
+    "cv_f1": 0.962
+  },
+  "promo": {
+    "samples": 60,
+    "cv_accuracy": 1.0,
+    "cv_std": 0.0,
+    "cv_precision": 1.0,
+    "cv_recall": 1.0,
+    "cv_f1": 1.0
   },
   "fake_account": {
     "samples": 2400,
     "test_accuracy": 0.9917,
     "features": 12
+  },
+  "comment_5class": {
+    "samples": 30,
+    "accuracy": 0.9667,
+    "macro_precision": 0.9714,
+    "macro_recall": 0.9667,
+    "macro_f1": 0.9664,
+    "per_class": {
+      "Normal": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 6
+      },
+      "Spam": {
+        "precision": 1.0,
+        "recall": 0.8333,
+        "f1": 0.9091,
+        "support": 6
+      },
+      "Abusive": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 6
+      },
+      "Inappropriate": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 6
+      },
+      "Suspicious Promotional": {
+        "precision": 0.8571,
+        "recall": 1.0,
+        "f1": 0.9231,
+        "support": 6
+      }
+    }
   }
 }
